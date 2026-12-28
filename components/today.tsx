@@ -10,7 +10,8 @@ import { freeDays, scaled } from "@/lib/review";
 import { headline, note, WORK } from "@/lib/words";
 import { BLANK, is, type Op, type Session, type Thing } from "@/lib/types";
 import { Btn, colour, num, other, Send, Sheet, Stat, Tick, useC, uuid } from "./bits";
-import { Icon, Pass, Scene, Shape, SKIES } from "./draw";
+import { Icon, ONE, Pass, Scene, Shape, SKIES } from "./draw";
+import { Moves } from "./figure";
 
 type S = Extract<Thing, { kind: "session" }>;
 export function start(d: { acts: { who: string; day: string }[]; things: Thing[] }, who: string, today: string) { const mine = d.things.filter(is("session")).filter((t) => t.who === who && t.data.plan); return mine.length ? mine.reduce((a, t) => (t.day < a ? t.day : a), today) : today; }
@@ -57,7 +58,7 @@ export function Today() {
     {open === "move" && s && <Move s={s} close={() => setOpen("")} />}
     {open === "not" && s && <Sheet label="Not today" close={() => setOpen("")}><h2>That’s fine.</h2><p className="ink">You don’t need to make it up. The plan carries on tomorrow.</p><Btn onClick={() => { send([{ t: "put", kind: "session", id: s.id, data: { skip: true } }]); setOpen(""); say("Left out.", [{ t: "put", kind: "session", id: s.id, data: { skip: false } }]); }}>Leave it out</Btn>{s.data.km > 0 && <Btn kind="quiet" onClick={() => { send([{ t: "put", kind: "session", id: s.id, data: { ...scaled(s.data, 0.5), kind: "easy", reps: null, goalKm: 0, strides: 0 } }]); setOpen(""); say("Half of it, easy."); }}>Do half, easy</Btn>}</Sheet>}
     {open === "wrong" && <Wrong close={() => setOpen("")} />}
-    {open === "care" && <Sheet label="Exercises" close={() => setOpen("")}><Work k={p.gentle ? "gentle" : "care"} /></Sheet>}
+    {open === "care" && <Sheet label="Exercises" close={() => setOpen("")}><Work k={p.gentle ? "gentle" : "care"} c={colour(d, d.me)} /></Sheet>}
   </main>;
 }
 const tomorrow = (things: Thing[], who: string, today: string) => { const t = plannedOn(things, who, plus(today, 1))[0]; return t ? `Tomorrow: ${title(t.data).toLowerCase().replace("km", "km")}, bed by ${bedtime(things, who, today)}.` : ""; };
@@ -67,7 +68,8 @@ export function Sent({ s }: { s: S }) {
   const t = l?.watch === "none" ? "Not on your watch yet: intervals.icu isn’t connected" : l?.watch === "key" ? "intervals.icu didn’t accept your key" : l?.sent.includes(s.id) ? `Sent to your ${name}. Sync the watch to fetch it` : `Goes to your ${name} within the hour`;
   return <p className="sent">{Icon.watch}<span>{t}</span></p>;
 }
-export function Work({ k }: { k: "care" | "gentle" | "strength" }) { const w = WORK[k]; return <><h2>{w.title}</h2><div>{w.items.map(([a, b]) => <div className="line" key={a}><span>{a}<small>{b}</small></span></div>)}</div><p>Leave out anything that hurts.</p></>; }
+/** Also shown to friends, who have no account: no `useC` and no `/api` in here. */
+export function Work({ k, c = ONE }: { k: "care" | "gentle" | "strength"; c?: string }) { const w = WORK[k]; return <><h2>{w.title}</h2><Moves items={w.items} c={c} /><p>Leave out anything that hurts.</p></>; }
 export function Move({ s, close }: { s: S; close: () => void }) {
   const { d, send, today, say } = useC();
   return <Sheet label="Move it" close={close}><h2>Move {title(s.data).replace(/^./, (x) => x.toLowerCase())} to</h2><div>{freeDays(d, s, today).map((f) => <button type="button" className="line" key={f.day} onClick={() => { send([{ t: "put", kind: "session", id: s.id, day: f.day }]); close(); say(`Moved to ${DAYS[weekday(f.day)]}.`, [{ t: "put", kind: "session", id: s.id, day: s.day }]); }}><span>{DAYS[weekday(f.day)]} {short(f.day)}</span><small className={f.note === "Free" ? "" : "warn"}>{f.note}</small></button>)}</div></Sheet>;
