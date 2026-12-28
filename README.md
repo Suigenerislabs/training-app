@@ -5,6 +5,7 @@ A training and lifestyle logger for two people. It builds each person's plan fro
 - **Plan:** `lib/plan.ts` builds the weeks. Next.js, Neon Postgres and Clerk do the rest.
 - **History:** each person's own Garmin personal API key.
 - **To the watch:** intervals.icu, which passes planned sessions to Garmin Connect.
+- **Send to a friend:** the link itself holds the workout, so the friend's page (`/w`) needs no account and reads nothing about either person.
 - **Meal photos:** shrunk on the phone, read once by a small Claude model, never stored.
 
 ## Set up

@@ -4,6 +4,7 @@
 - No sign-in bypass, not even for tests. To look at screens, bundle `components/app.tsx` outside the repo with a stand-in for `/api`. That file knows nothing about sign-in.
 - Planned sessions carry heart rate, never pace. Pace is shown as a guide only.
 - What one person keeps private must never reach the other's phone. `visible` in `lib/store.ts` decides, and a test checks it.
+- A workout sent to a friend goes in the link itself (`lib/friend.ts`): no name, day, heart rate or pace. `/w` never reads the database or sign-in, and a test checks what the link holds.
 - `applyOp` in `lib/types.ts` (phone) and `applyOps` in `lib/store.ts` (server) must follow the same rule. A test checks it.
 - Each change shows at once and waits on the phone until the server has it. Anything new that people log goes through `send`.
 - Database changes are a new numbered file in `db/`. Never edit one that has run.

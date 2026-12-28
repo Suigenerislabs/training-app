@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { afterEach, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { plus } from "../lib/days.ts";
+import { linkFor, readLink, sum } from "../lib/friend.ts";
 import { goodCode, targets } from "../lib/food.ts";
 import { found, mornings, activity } from "../lib/garmin.ts";
 import { bedtime, passes, three } from "../lib/good.ts";
@@ -132,4 +133,16 @@ test("AI stops at the month's limit, and starts again the next month", async () 
   assert.equal(await hold(q, T, 100, 300), true); await settle(q, T, 100, 2.5); assert.equal(await spent(q, T), 2.5);
   const many = await Promise.all(Array.from({ length: 5 }, () => hold(q, T, 100, 300))); assert.equal(many.filter(Boolean).length, 2);
   assert.equal(await hold(q, "2027-02-01", 100, 300), true);
+});
+test("a friend's link holds the workout and nothing about the person", () => {
+  const own = { why: "secret", done: T, felt: 4, time: "05:15", did: { km: 8.11, mins: 43.3, hr: 151, act: "g77" } }, read = (s: Session, gentle = false) => { const url = linkFor(s, gentle); return { url, card: readLink(Object.fromEntries(new URLSearchParams(url.split("?")[1])))! }; };
+  const all = [S(own), S({ ...own, strides: 4 }), S({ ...own, kind: "long", km: 24, mins: 137, goalKm: 8 }), S({ ...own, kind: "threshold", km: 11, mins: 61, reps: { n: 4, on: 8, off: 2 } }), S({ ...own, kind: "half", km: 23.1, mins: 111 }), S({ ...own, kind: "race", km: 42.2, mins: 179 }), S({ ...own, kind: "strength", km: 0, mins: 35 }), S({ ...own, kind: "ride", km: 0, mins: 60 }), S({ ...own, kind: "other", km: 0, mins: 90, name: "Padel & tea" })];
+  for (const s of all) {
+    const { url, card } = read(s), q = new URLSearchParams(url.split("?")[1]);
+    assert.ok(card, url); assert.ok(!(q.has("km") && q.has("min")), url); for (const k of q.keys()) assert.ok(["k", "km", "min", "reps", "race", "strides", "list", "name"].includes(k));
+    assert.ok(!/secret|151|43\.3|8\.11|g77|05:15|05%3A15|2027/.test(url + JSON.stringify(card)), url); assert.equal(card.s.kind, s.kind); assert.deepEqual(card.s.reps, s.reps); assert.equal(card.s.strides, s.strides); assert.equal(card.s.goalKm, s.goalKm);
+  }
+  assert.equal(read(all[8]).card.s.name, "Padel & tea"); assert.equal(sum(read(all[2]).card), "8 km of it at race effort"); assert.equal(sum(read(all[3]).card), "1h01"); assert.ok(!/179|2h59/.test(read(all[5]).url));
+  assert.deepEqual([read(all[6]).card.list, read(all[6], true).card.list, read(all[0], true).card.list], ["strength", "gentle", null]);
+  for (const bad of [{}, { k: "x", km: "8" }, { k: "easy" }, { k: "easy", km: "-1" }, { k: "easy", km: ["8", "9"] }, { k: "threshold", min: "60", reps: "99x8x2" }, { k: "easy", km: "8", strides: "1.5" }, { k: "long", km: "8", race: "9" }, { k: "other", min: "60", name: "x".repeat(81) }]) assert.equal(readLink(bad), null, JSON.stringify(bad));
 });

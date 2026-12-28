@@ -1,6 +1,7 @@
 "use client";
-import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
-import type { Data, Op } from "@/lib/types";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { linkFor } from "@/lib/friend";
+import type { Data, Op, Session } from "@/lib/types";
 import { INK, ONE, SUN, TWO } from "./draw";
 
 export type Ctx = { d: Data; send: (ops: Op[]) => void; today: string; go: (to: string) => void; back: () => void; say: (text: string, undo?: Op[]) => void; check: () => Promise<void>; offline: boolean };
@@ -31,6 +32,16 @@ export function Num({ id, l, v, set, unit, step = "any", min, max }: { id: strin
 export function Sheet({ children, close, label }: { children: ReactNode; close: () => void; label: string }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => { box.current?.showModal(); }, []);
-  return <dialog ref={box} aria-label={label} onClose={close} onClick={(e) => { if (e.target === box.current) box.current?.close(); }}><div className="sheet"><button type="button" className="shut" aria-label="Close" onClick={() => box.current?.close()}>×</button>{children}</div></dialog>;
+  return <dialog ref={box} aria-label={label} onClose={(e) => { if (e.target === box.current) close(); }} onClick={(e) => { if (e.target === box.current) box.current?.close(); }}><div className="sheet"><button type="button" className="shut" aria-label="Close" onClick={() => box.current?.close()}>×</button>{children}</div></dialog>;
 }
 export function Top({ title, to }: { title: string; to?: string }) { const { back, go } = useC(); return <div className="top"><button type="button" aria-label="Back" onClick={() => (to ? go(to) : back())}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true"><path d="M15 4l-8 8 8 8" /></svg></button><span>{title}</span></div>; }
+/** Sends one workout to a friend, by whatever the phone shares with. */
+export function Send({ s }: { s: Session }) {
+  const { d, say } = useC(), [open, setOpen] = useState(false), url = linkFor(s, d.mine.gentle);
+  const share = async () => {
+    const full = new URL(url, location.origin).href;
+    if (navigator.share) { try { await navigator.share({ url: full }); setOpen(false); return; } catch (e) { if ((e as Error).name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(full); setOpen(false); say("Link copied. Paste it in a message."); } catch { say("Couldn’t share it. Open the page and copy its address."); }
+  };
+  return <><button type="button" className="link" onClick={() => setOpen(true)}>Send to a friend</button>{open && <Sheet label="Send to a friend" close={() => setOpen(false)}><h2>Send to a friend</h2><p className="ink">They get a page with this workout, and don’t need an account. It leaves out your name, the day, your heart rate and your pace.</p><p>If you change the workout later, send it again.</p><Btn onClick={() => void share()}>Send the link</Btn><a className="btn quiet" href={url} target="_blank" rel="noreferrer">See what they’ll see</a></Sheet>}</>;
+}

@@ -48,6 +48,13 @@ export function parts(s: Shape, easy = s.km ? s.mins / s.km : 6): Part[] {
   if (s.km) return [easyKm(s.km, s.kind === "long" ? "Long and slow" : "Easy")];
   return [time(s.mins || 30, s.kind === "swim" ? "Swim" : "Move", 2, "easy")];
 }
+/** The same parts as lines to read. Strength has none: its exercises are in words.ts. */
+export function rows(s: Shape): [string, string][] {
+  const all = parts(s), last = all[all.length - 1];
+  if (s.reps) return [[all[0].name, `${Math.round(all[0].mins)} min`], [`${s.reps.n} times`, `${s.reps.on} min ${s.kind === "threshold" ? "hard" : "at race effort"}, ${s.reps.off} min jog between`], [last.name, `${Math.round(last.mins)} min`]];
+  if (s.strides) return [["Easy", `${Math.max(1, s.km - 1.5)} km`], [`${s.strides} strides`, "20 seconds quick and light, 80 seconds jog"], ["Easy", "to finish"]];
+  return s.kind === "strength" ? [] : all.map((p) => [p.name, p.km ? `${p.km} km` : long(p.mins)]);
+}
 const KM = (n: number) => String(Math.round(n * 10) / 10);
 export function title(s: Shape & { name?: string | null }): string {
   if (s.name) return s.name;
