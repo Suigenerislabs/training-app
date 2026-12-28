@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gap, monday, plus, weekday } from "../lib/days.ts";
+import { figure, FIGURES, joints, LIMB, shows, type FigureKey } from "../lib/figures.ts";
 import { beats, hms, isRun, marathonFrom, parts, paces } from "../lib/paces.ts";
 import { apart, buildPlan, needFor, reach, type PlanInput } from "../lib/plan.ts";
 import { PROFILE, type DayKind, type WeekDay } from "../lib/types.ts";
+import { WORK } from "../lib/words.ts";
 
 const W = (...d: [DayKind, number][]): WeekDay[] => d.map(([kind, mins]) => ({ kind, mins }));
 const FIVE = W(["Run", 60], ["Strength", 35], ["Run", 75], ["Run", 60], ["Off", 0], ["Run", 60], ["Long run", 180]), FOUR = W(["Run", 45], ["Strength", 35], ["Run", 60], ["Ride", 60], ["Run", 45], ["Off", 0], ["Long run", 180]), THREE = W(["Off", 0], ["Run", 50], ["Off", 0], ["Run", 50], ["Off", 0], ["Golf or padel", 240], ["Long run", 170]);
@@ -50,4 +52,13 @@ test("the parts of a session add up to it", () => { for (const [, p, from] of CA
 test("one is home while the other is out", () => {
   const t = apart({ id: "a", mins: 115 }, { id: "b", mins: 88 }), at = (x: string) => +x.slice(0, 2) * 60 + +x.slice(3); assert.ok(at(t.b) >= at(t.a) + 115 + 15); assert.ok(at(apart({ id: "a", mins: 115 }, { id: "b", mins: 88 }, "b").a) >= at(apart({ id: "a", mins: 115 }, { id: "b", mins: 88 }, "b").b) + 88);
   assert.equal(plus("2027-02-28", 1), "2027-03-01");
+});
+test("every exercise has a figure whose limbs keep their length and stay in the picture", () => {
+  for (const w of Object.values(WORK)) for (const [name, dose] of w.items) assert.ok(shows(name, dose).length, name);
+  for (const k of Object.keys(FIGURES) as FigureKey[]) for (let i = 0; i <= 20; i++) {
+    const j = joints(k, i / 20), far = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]), f = figure(k), [x, y, w] = f.box.split(" ").map(Number), at = `${k} at ${i / 20}`;
+    if (!f.poses[0].knee) for (const [a, b, c] of [[j.hip, j.knee, j.leg], [j.hip, j.knee2, j.leg2]]) { assert.ok(Math.abs(far(a, b) - LIMB.thigh) < 1, `${at}: thigh`); assert.ok(Math.abs(far(b, c) - LIMB.shin) < 1.5, `${at}: shin ${far(b, c)}`); }
+    if (!f.poses[0].elbow) assert.ok(Math.abs(far(j.elbow, j.hand) - LIMB.fore) < 1.5, `${at}: arm ${far(j.elbow, j.hand)}`);
+    for (const [n, p] of Object.entries(j)) if (Array.isArray(p)) assert.ok(p[0] > x + 3 && p[0] < x + w - 3 && p[1] > y + 5 && p[1] < 139, `${at}: ${n} ${p}`);
+  }
 });
