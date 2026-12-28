@@ -9,7 +9,7 @@ import { beats, detail, hms, isRun, long, parts, paces, title } from "@/lib/pace
 import { freeDays, scaled } from "@/lib/review";
 import { headline, note, WORK } from "@/lib/words";
 import { BLANK, is, type Op, type Session, type Thing } from "@/lib/types";
-import { Btn, colour, num, other, Sheet, Stat, Tick, useC, uuid } from "./bits";
+import { Btn, colour, num, other, Send, Sheet, Stat, Tick, useC, uuid } from "./bits";
 import { Icon, ONE, Pass, Scene, Shape, SKIES } from "./draw";
 import { Moves } from "./figure";
 
@@ -44,6 +44,7 @@ export function Today() {
           {s.data.did && <Btn kind="soft" onClick={() => go(`run/${s.data.did!.act}`)}>See the {s.data.kind === "ride" ? "ride" : isRun(s.data.kind) ? "run" : "session"}</Btn>}
           {me && !s.data.done && <><div className="pair"><Btn kind="quiet" onClick={() => setOpen("move")}>Move it</Btn><Btn kind="quiet" onClick={() => setOpen("not")}>Not today</Btn></div>{(s.data.kind === "strength" || s.data.kind === "other" || s.data.kind === "swim" || d.links[0]?.garmin !== "ok") && <Btn onClick={() => mark(s, true)}>Done</Btn>}</>}
           {me && s.data.done && !s.data.did && <button type="button" className="link" onClick={() => mark(s, false)}>Not done after all</button>}
+          {me && !s.data.done && <Send s={s.data} />}
           {me && s.data.done && <div><h2>How did it feel?</h2><div className="pick" role="group" aria-label="Effort">{["Easy", "Fine", "Hard", "All out"].map((l, i) => <button key={l} type="button" aria-pressed={s.data.felt === i + 1} onClick={() => send([{ t: "put", kind: "session", id: s.id, data: { felt: i + 1 } }])}>{l}</button>)}</div></div>}
           {all.length > 1 && <p>Also today: {all.filter((x) => x !== s).map((x) => title(x.data)).join(", ")}</p>}</div>
         : me ? <p className="ink">Nothing planned. Walk, sleep, eat well. {tomorrow(d.things, d.me, today)}</p> : <p>Nothing planned for {who} today.</p>}

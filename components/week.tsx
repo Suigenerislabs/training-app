@@ -2,10 +2,10 @@
 import { useState } from "react";
 import { DAYS, gap, LONG, monday, plus, short, weekday } from "@/lib/days";
 import { swapOps } from "@/lib/make";
-import { detail, hms, long, parts, title } from "@/lib/paces";
+import { detail, hms, long, rows, title } from "@/lib/paces";
 import { kmOf, ranOf, review, weekOf } from "@/lib/review";
 import { BLANK, is, type Op, type Session, type SessionKind, type Thing } from "@/lib/types";
-import { Btn, colour, other, Sheet, Tick, Top, useC, uuid } from "./bits";
+import { Btn, colour, other, Send, Sheet, Tick, Top, useC, uuid } from "./bits";
 import { Icon, Shape } from "./draw";
 import { Move, Sent, start, Work } from "./today";
 
@@ -23,14 +23,15 @@ export function Week() {
     {live && <Card s={live} close={() => setOpen(null)} />}{add && <Add day={add} close={() => setAdd(null)} />}</main>;
 }
 function Card({ s, close }: { s: S; close: () => void }) {
-  const { d, send, today, go, say } = useC(), [move, setMove] = useState(false), mine = s.who === d.me, x = s.data, all = parts(x), rows: [string, string][] = x.reps ? [[all[0].name, `${Math.round(all[0].mins)} min`], [`${x.reps.n} times`, `${x.reps.on} min ${x.kind === "threshold" ? "hard" : "at race effort"}, ${x.reps.off} min jog between`], [all.at(-1)!.name, `${Math.round(all.at(-1)!.mins)} min`]] : x.strides ? [["Easy", `${Math.max(1, x.km - 1.5)} km`], [`${x.strides} strides`, "20 seconds quick and light, 80 seconds jog"], ["Easy", "to finish"]] : x.kind === "strength" ? [] : all.map((p) => [p.name, p.km ? `${p.km} km` : long(p.mins)]);
+  const { d, send, today, go, say } = useC(), [move, setMove] = useState(false), mine = s.who === d.me, x = s.data, steps = rows(x);
   if (move) return <Move s={s} close={close} />;
   return <Sheet label={title(x)} close={close}><p>{mine ? "" : `${s.who}, `}{LONG[weekday(s.day)]} {short(s.day)}{x.time && !x.done ? `, from ${x.time}` : ""}</p><h2>{title(x)}</h2><Shape s={x} c={colour(d, s.who)} h={56} fill />
-    {x.did ? <p className="ink">{x.did.km ? `${x.did.km} km in ` : ""}{long(x.did.mins)}{x.did.km && s.data.kind !== "ride" ? `, ${hms(x.did.mins / x.did.km, true)} a kilometre` : ""}{x.did.hr ? `, ${x.did.hr} average heart rate` : ""}.</p> : x.kind === "strength" && mine ? <Work k={d.mine.gentle ? "gentle" : "strength"} c={colour(d, d.me)} /> : <div>{rows.map(([a, b], i) => <div className="line" key={i}><span>{a}</span><small>{b}</small></div>)}</div>}
+    {x.did ? <p className="ink">{x.did.km ? `${x.did.km} km in ` : ""}{long(x.did.mins)}{x.did.km && s.data.kind !== "ride" ? `, ${hms(x.did.mins / x.did.km, true)} a kilometre` : ""}{x.did.hr ? `, ${x.did.hr} average heart rate` : ""}.</p> : x.kind === "strength" && mine ? <Work k={d.mine.gentle ? "gentle" : "strength"} c={colour(d, d.me)} /> : <div>{steps.map(([a, b], i) => <div className="line" key={i}><span>{a}</span><small>{b}</small></div>)}</div>}
     {mine && !x.done && !x.skip && <Sent s={s} />}
     {x.did && <Btn kind="soft" onClick={() => go(`run/${x.did!.act}`)}>Look closer</Btn>}
     {mine && !x.done && <><label className="text" htmlFor="tm"><span>Start</span><input id="tm" type="time" value={x.time ?? "06:00"} onChange={(e) => e.target.value && send([{ t: "time", id: s.id, time: e.target.value }])} /></label>{s.day <= today && !x.skip && <Btn onClick={() => { send([{ t: "put", kind: "session", id: s.id, data: { done: s.day } }]); close(); }}>Done</Btn>}<div className="pair">{x.kind !== "race" && <Btn kind="quiet" onClick={() => setMove(true)}>Move it</Btn>}<Btn kind="quiet" onClick={() => { const o = (skip: boolean): Op => ({ t: "put", kind: "session", id: s.id, data: { skip } }); send([o(!x.skip)]); close(); if (!x.skip) say("Left out.", [o(false)]); }}>{x.skip ? "Put it back" : "Leave it out"}</Btn></div></>}
     {mine && x.done && !x.did && <button type="button" className="link" onClick={() => send([{ t: "put", kind: "session", id: s.id, data: { done: null } }])}>Not done after all</button>}
+    {mine && <Send s={x} />}
     {mine && !x.plan && <button type="button" className="link" onClick={() => { const { id, day, data } = s; send([{ t: "put", kind: "session", id, gone: true }]); close(); say("Removed.", [{ t: "put", kind: "session", id, day, data }]); }}>Remove</button>}</Sheet>;
 }
 const MORE: [string, SessionKind, number][] = [["Padel", "other", 90], ["Golf", "other", 240], ["Run", "easy", 40], ["Ride", "ride", 60], ["Swim", "swim", 40], ["Strength", "strength", 35], ["Walk", "other", 45], ["Something else", "other", 45]];
