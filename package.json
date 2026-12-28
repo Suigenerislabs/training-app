@@ -1,0 +1,45 @@
+{
+  "name": "training-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node scripts/wasm.mjs && next dev",
+    "build": "node scripts/migrate.mjs && node scripts/wasm.mjs && next build",
+    "start": "next start",
+    "migrate": "node scripts/migrate.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "@clerk/nextjs": "7.15.3",
+    "@fontsource-variable/sofia-sans": "6.0.0",
+    "@fontsource-variable/sofia-sans-extra-condensed": "6.0.0",
+    "@vercel/functions": "4.0.8",
+    "@vercel/queue": "0.12.1",
+    "next": "16.5.3",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "web-push": "4.0.0",
+    "zod": "4.6.7",
+    "zxing-wasm": "3.1.9"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/web-push": "3.6.4",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  },
+  "overrides": {
+    "minimatch": "11.0.28"
+  }
+}

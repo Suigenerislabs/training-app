@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import { afterEach, test } from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { plus } from "../lib/days.ts";
+import { goodCode, targets } from "../lib/food.ts";
+import { found, mornings, activity } from "../lib/garmin.ts";
+import { bedtime, passes, three } from "../lib/good.ts";
+import { base, bestRace, signs, weeks } from "../lib/load.ts";
+import { match } from "../lib/match.ts";
+import { readOps } from "../lib/ops.ts";
+import { keyFor, nameOf, people } from "../lib/people.ts";
+import { freeDays, review } from "../lib/review.ts";
+import { applyOps, mayAsk, readAll, type Query } from "../lib/store.ts";
+import { syncOne } from "../lib/sync.ts";
+import { applyOp, BLANK, EMPTY, PROFILE, type Activity, type Data, type Morning, type Op, type Session, type Thing } from "../lib/types.ts";
+import { asText, trace } from "../lib/watch.ts";
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, T = "2027-01-06";
+async function fresh(): Promise<Query> {
+  const pg = new PGlite(), dir = new URL("../db/", import.meta.url);
+  for (const f of (await readdir(dir)).sort()) await pg.exec(await readFile(new URL(f, dir), "utf8"));
+  return (s, p) => pg.query(s, p as any[]);
+}
+const S = (o: Partial<Session> = {}): Session => ({ ...BLANK.session, kind: "easy", km: 8, mins: 46, plan: true, ...o });
+const OPS: Op[] = [
+  { t: "me", data: { ready: true, gentle: true } }, { t: "me", data: { share: { sleep: false, heart: true, recovery: false, food: false } } },
+  { t: "plan", from: T, sessions: [{ id: id(1), day: T, data: S() }, { id: id(2), day: plus(T, 1), data: S({ km: 5, time: "05:15" }) }] },
+  { t: "put", kind: "session", id: id(1), data: { done: T, felt: 2 } }, { t: "time", id: id(2), time: "06:45" },
+  { t: "plan", from: T, sessions: [{ id: id(3), day: plus(T, 2), data: S({ kind: "long", km: 14 }) }] },
+  { t: "put", kind: "food", id: id(4), day: T, data: { name: "Oats", kcal: 420 } }, { t: "put", kind: "food", id: id(4), data: { kcal: 400 } }, { t: "put", kind: "food", id: id(5), data: { kcal: 1 } },
+  { t: "put", kind: "drink", id: id(6), day: T, data: { ml: 250 } }, { t: "put", kind: "drink", id: id(6), gone: true }, { t: "put", kind: "drink", id: id(7), day: T, data: { ml: 500 } }, { t: "put", kind: "feel", id: id(8), day: T, data: { run: "sore" } },
+  { t: "put", kind: "session", id: id(9), day: T, data: { kind: "other", name: "Golf", mins: 240, done: T } }, { t: "put", kind: "drink", id: id(9), data: { ml: 1 } },
+  { t: "put", kind: "weight", id: id(10), day: T, data: { kg: 70 } }, { t: "put", kind: "weight", id: id(10), gone: true }, { t: "put", kind: "weight", id: id(10), day: T, data: { kg: 71 } },
+];
+const tidy = (d: Pick<Data, "things" | "mine">) => ({ mine: d.mine, things: [...d.things].sort((a, b) => a.id.localeCompare(b.id)) });
+test("the phone predicts the server, and sending twice changes nothing", async () => {
+  assert.ok(readOps({ v: "1", ops: OPS })); const q = await fresh();
+  await applyOps(q, OPS, "A"); const one = tidy(await readAll(q, "A", ["A", "B"], T));
+  assert.deepEqual(tidy(OPS.reduce<Data>((d, o) => applyOp(d, o), { ...EMPTY, me: "A" })), one);
+  assert.deepEqual(one.things.map((t) => t.id), [1, 3, 4, 7, 8, 9, 10].map(id)); assert.equal((one.things[0].data as Session).time, null);
+});
+test("one person's changes never touch the other's, apart from a start time", async () => {
+  const q = await fresh(); await applyOps(q, OPS, "A"); const before = tidy(await readAll(q, "A", ["A", "B"], T));
+  await applyOps(q, [{ t: "put", kind: "food", id: id(4), data: { kcal: 1 } }, { t: "put", kind: "session", id: id(3), gone: true }, { t: "put", kind: "food", id: id(4), day: T, data: { kcal: 9 } }, { t: "plan", from: "2026-01-01", sessions: [] }], "B");
+  assert.deepEqual(tidy(await readAll(q, "A", ["A", "B"], T)), before);
+  await applyOps(q, [{ t: "time", id: id(3), time: "07:00" }], "B"); assert.equal(((await readAll(q, "A", ["A", "B"], T)).things.find((t) => t.id === id(3))!.data as Session).time, "07:00");
+});
+test("the other person sees training, and only the switches that are on", async () => {
+  const q = await fresh(); await applyOps(q, OPS, "A");
+  await q("insert into acts values ('g1', 'A', $1, $2)", [T, JSON.stringify({ time: "05:00", type: "run", name: "x", km: 8, mins: 46, hr: 140, maxHr: 150, up: 1 })]);
+  await q("insert into mornings values ('A', $1, $2)", [T, JSON.stringify({ sleep: 400, score: 80, bed: "21:30", hrv: 50, hrvOk: true, rest: 48, battery: 70 })]);
+  await applyOps(q, [{ t: "me", data: { injury: "secret", stop: "secret", body: { ...PROFILE.body, kg: 70 }, share: PROFILE.share } }], "A");
+  let b = await readAll(q, "B", ["A", "B"], T); const text = () => JSON.stringify({ ...b, mine: 0 });
+  assert.deepEqual([...new Set(b.things.map((t) => t.kind))], ["session"]); assert.equal(b.mornings.length, 0); assert.equal(b.acts[0].hr, null); assert.ok(!/secret|"kg"|sore|gentle/.test(text())); assert.equal((b.things.find((t) => t.id === id(1))!.data as Session).felt, null);
+  await applyOps(q, [{ t: "me", data: { share: { sleep: true, heart: false, recovery: false, food: true } } }], "A"); b = await readAll(q, "B", ["A", "B"], T);
+  assert.equal(b.mornings[0].sleep, 400); assert.equal(b.mornings[0].rest, null); assert.equal(b.mornings[0].hrv, null); assert.ok(b.things.some((t) => t.kind === "food")); assert.ok(!b.things.some((t) => t.kind === "feel")); assert.ok(!/secret|sore/.test(text()));
+});
+test("bad changes are refused", () => {
+  for (const o of [{}, { t: "put", kind: "x", id: id(1) }, { t: "put", kind: "food", id: "1" }, { t: "put", kind: "food", id: id(1), day: "2027-02-30" }, { t: "put", kind: "food", id: id(1), data: { kcal: -1 } }, { t: "put", kind: "drink", id: id(1), data: { kcal: 1 } }, { t: "put", kind: "food", id: id(1), who: "B" }, { t: "time", id: id(1), time: "25:00" }, { t: "me", data: { week: [] } }, { t: "me", data: { who: "B" } }]) assert.equal(readOps({ v: null, ops: [o] }), null, JSON.stringify(o));
+});
+test("only the two addresses get in", () => {
+  const s = "Ann=ann@x.com, Ben = Ben@X.com,Cat=cat@x.com"; assert.deepEqual(people(s), ["Ann", "Ben"]); assert.equal(nameOf("BEN@x.com", s), "Ben");
+  for (const e of ["", "cat@x.com", "ann@x.com.evil.com", "nn@x.com"]) assert.equal(nameOf(e, s), null); assert.equal(nameOf("ann@x.com", undefined), null); assert.equal(keyFor("ann", "Ann=k=1=="), "k=1==");
+});
+const run = (day: string, km: number, mins: number, o: Partial<Activity> = {}): Activity => ({ id: `g${day}${km}`, who: "A", day, time: "05:00", type: "run", name: "", km, mins, hr: 140, maxHr: 150, up: 0, ...o });
+const thing = (n: number, day: string, o: Partial<Session> = {}): Extract<Thing, { kind: "session" }> => ({ id: id(n), who: "A", kind: "session", day, data: S(o) });
+test("the watch ticks off the right session", () => {
+  const s = [thing(1, T), thing(2, plus(T, 1), { kind: "strength", km: 0, mins: 35 }), thing(3, plus(T, 2), { kind: "long", km: 20, mins: 115 })];
+  assert.deepEqual(match(s, [run(T, 5, 30), run(T, 3, 18, { hr: 150 })]).map((m) => [m.id, m.did.km, m.did.mins, m.did.hr]), [[id(1), 8, 48, 144]]);
+  assert.deepEqual(match(s, [run(plus(T, 1), 8, 46)]).map((m) => [m.id, m.day]), [[id(1), plus(T, 1)]], "a day late");
+  assert.deepEqual(match(s, [run(T, 0.5, 4)]), []); assert.deepEqual(match([thing(1, T, { did: { km: 8, mins: 46, hr: 1, act: "g2027-01-068" } })], [run(T, 8, 46)]), [], "once only");
+  assert.deepEqual(match(s, [run(plus(T, 1), 0, 40, { type: "strength" })]).map((m) => m.id), [id(2)]);
+});
+test("Garmin's answers are read, and nothing about places is kept", () => {
+  const a = activity({ activityId: 5, startTimeLocal: "2026-12-19 06:01:02", activityType: { typeKey: "trail_running" }, distance: 10012.3, duration: 2590, averageHR: 172, maxHR: 183, activityName: "Morning", startLatitude: -34.1, ownerFullName: "x" }, "A")!;
+  assert.deepEqual(a, { id: "g5", who: "A", day: "2026-12-19", time: "06:01", type: "run", name: "Morning", km: 10.01, mins: 43.2, hr: 172, maxHr: 183, up: null });
+  assert.equal(activity({ activityId: 1 }, "A"), null);
+  const m = mornings("A", [{ calendarDate: T, sleepTimeSeconds: 24600, sleepStartTimestampLocal: Date.UTC(2027, 0, 5, 21, 32), sleepScores: { overall: { value: 81 } } }], { hrvSummaries: [{ calendarDate: T, lastNightAvg: 52, status: "BALANCED" }] }, { summaries: [{ calendarDate: T, restingHeartRate: 47 }] });
+  assert.deepEqual(m, [{ who: "A", day: T, sleep: 410, score: 81, bed: "21:32", hrv: 52, hrvOk: true, rest: 47, battery: null }]);
+  assert.deepEqual(found({ userData: { weight: 72500, height: 180, birthDate: "1988-01-01", gender: "MALE" } }, [{ sport: "DEFAULT", maxHeartRateUsed: 185 }, { sport: "RUNNING", maxHeartRateUsed: 192, lactateThresholdHeartRateUsed: 171 }]), { kg: 72.5, cm: 180, born: 1988, sex: "m", maxHr: 192, restHr: null, lthr: 171 });
+});
+test("what the watch is told", () => {
+  assert.equal(asText(S({ kind: "threshold", km: 10, mins: 60, reps: { n: 3, on: 8, off: 2.5 } }), 170, 170), "- Easy 17m 73-86% LTHR hr=1s intensity=warmup\n\n3x\n- Hard, but in control 8m 95-101% LTHR hr=1s intensity=active\n- Jog 150s intensity=recovery\n\n- Easy 14m 73-86% LTHR hr=1s intensity=cooldown");
+  assert.match(asText(S(), 170, 160), /^- Easy 8km 78-91% LTHR hr=1s intensity=active$/); assert.match(asText(S(), 170, null), /Z1-Z2 HR/);
+  assert.match(asText(S({ strides: 4 }), 170, 170), /4x\n- Quick and light 20s intensity=active\n- Jog 80s/); assert.match(asText(S({ kind: "long", km: 26, goalKm: 10 }), 170, 170), /14km 73-86%.*\n- Race effort 10km 87-94%/);
+});
+const real = globalThis.fetch; afterEach(() => { globalThis.fetch = real; delete process.env.GARMIN_KEYS; delete process.env.INTERVALS_KEYS; });
+test("a round with both services: history in, run ticked, next days sent once, dropped ones removed", async () => {
+  process.env.GARMIN_KEYS = "A=gk"; process.env.INTERVALS_KEYS = "A=ik"; const q = await fresh(), seen: { url: string; method: string; body: any }[] = [], jwt = `x.${Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + 9e4 })).toString("base64url")}.y`;
+  globalThis.fetch = (async (u: any, init: any = {}) => { const url = String(u); seen.push({ url, method: init.method ?? "GET", body: init.body && JSON.parse(init.body) });
+    if (url.includes("/token")) return new Response(jwt); if (url.includes("search/activities")) return Response.json([{ activityId: 1, startTimeLocal: `${T} 05:00:00`, activityType: { typeKey: "running" }, distance: 8100, duration: 2800, averageHR: 138 }]);
+    if (url.includes("sport-settings")) return Response.json([{ types: ["Run"], lthr: 170 }]); return Response.json([]); }) as typeof fetch;
+  await applyOps(q, [{ t: "me", data: { ready: true, body: { ...PROFILE.body, lthr: 170 } } }, { t: "plan", from: T, sessions: [{ id: id(1), day: T, data: S() }, { id: id(2), day: plus(T, 1), data: S({ time: "05:15" }) }, { id: id(3), day: plus(T, 2), data: S({ kind: "strength", km: 0 }) }, { id: id(4), day: plus(T, 30), data: S() }] }], "A");
+  assert.equal(await syncOne(q, "A", T), true); const sent = () => seen.filter((s) => s.url.includes("events/bulk?")).flatMap((s) => s.body);
+  assert.deepEqual(sent().map((e) => [e.external_id, e.start_date_local, e.type]), [[`train-${id(2)}`, `${plus(T, 1)}T05:15:00`, "Run"]]);
+  const d = await readAll(q, "A", ["A", "B"], T), first = d.things.find((t) => t.id === id(1))!.data as Session; assert.equal(first.did!.km, 8.1); assert.equal(first.done, T); assert.deepEqual(d.links[0].sent, [id(2)]); assert.equal(d.links[0].garmin, "ok");
+  await syncOne(q, "A", T); assert.equal(sent().length, 1, "not sent again");
+  await applyOps(q, [{ t: "me", data: { paused: T } }], "A"); await syncOne(q, "A", T); assert.deepEqual(seen.find((s) => s.url.includes("bulk-delete"))!.body, [{ external_id: `train-${id(2)}` }]);
+  globalThis.fetch = (async () => new Response("", { status: 403 })) as typeof fetch; const { forgetTokens } = await import("../lib/garmin.ts"); forgetTokens(); await syncOne(q, "A", T); assert.deepEqual((await readAll(q, "A", ["A"], T)).links.map((l) => [l.garmin, l.watch]), [["key", "key"]]);
+});
+test("three things, passes and bedtime", () => {
+  const things: Thing[] = [thing(1, T, { done: T }), { id: id(5), who: "A", kind: "tick", day: T, data: { what: "care" } }], d = { things, mornings: [{ who: "A", day: plus(T, 1), sleep: 420, score: null, bed: "21:50", hrv: null, hrvOk: null, rest: null, battery: null }] as Morning[] };
+  assert.deepEqual(three(d, "A", { gentle: false }, T).map((x) => x.on), [true, true, true]); assert.equal(three(d, "A", { gentle: true }, T)[2].key, "feel"); assert.equal(three({ things: [thing(1, T)], mornings: [] }, "A", { gentle: false }, T)[0].on, false);
+  assert.equal(bedtime([thing(2, plus(T, 1), { time: "05:15" })], "A", T), "21:30"); assert.equal(bedtime([], "A", T), "22:00");
+  const many: Thing[] = Array.from({ length: 10 }, (_, i) => [thing(100 + i, plus(T, i), { done: i === 7 ? null : plus(T, i) }), { id: id(200 + i), who: "A", kind: "tick", day: plus(T, i), data: { what: "care" } } as Thing]).flat(), p = passes({ things: many, mornings: [] }, "A", { gentle: false }, T, plus(T, 9));
+  assert.deepEqual([p.good, p.kept, p.used, p.earned, p.run], [9, 0, [plus(T, 7)], [plus(T, 6)], 9]);
+});
+test("food targets move with training and never cut when they should not", () => {
+  const p = { ...PROFILE, body: { ...PROFILE.body, kg: 75, cm: 180, born: 1988, sex: "m" as const } }, rest = targets(p, [], [], T), hard = targets(p, [S({ kind: "long", km: 20, mins: 115 })], [], T);
+  assert.ok(hard.kcal! > rest.kcal! + 1200 && hard.water > rest.water && hard.c! > rest.c!); const lose = { ...p, food: { ...p.food, aim: "lose" as const } };
+  assert.equal(targets(lose, [], [], T).kcal, rest.kcal! - 300); for (const x of [{ ...lose, gentle: true }, { ...lose, food: { ...lose.food, nursing: true } }]) assert.ok(targets(x, [], [], T).kcal! >= rest.kcal!); assert.equal(targets(lose, [], [], "2027-05-01").easing, false); assert.equal(targets(PROFILE, [], [], T).kcal, null);
+  assert.equal(goodCode("4006381333931"), true); assert.equal(goodCode("4006381333932"), false); assert.equal(goodCode("abc"), false);
+});
+test("setup reads the last six weeks, load reads the signs", () => {
+  const acts = [run("2026-12-23", 30.2, 170), run("2026-12-19", 10.05, 43.17), run("2026-11-18", 12, 70), run("2026-12-28", 8, 46)], b = base(acts, "2026-12-28"); assert.equal(b.longest, 30.2); assert.equal(b.weekly, 8.7); assert.equal(b.best, 30.2);
+  assert.deepEqual([bestRace(acts, "2026-12-28")!.km, bestRace(acts, "2026-12-28")!.mins], [10, 43.17]); assert.equal(weeks(acts, "2026-12-28").at(-1)!.km, 8);
+  const m = Array.from({ length: 15 }, (_, i): Morning => ({ who: "A", day: plus(T, -i), sleep: i ? 430 : 300, score: null, bed: null, hrv: i ? 60 : 40, hrvOk: null, rest: i ? 48 : 55, battery: null })); assert.equal(signs(m, T).off, 3); assert.equal(signs(m.slice(1), plus(T, -1)).off, 0);
+});
+test("the Sunday review eases off when it should", () => {
+  const start = "2027-01-04", d: Data = { ...EMPTY, me: "A", things: [thing(1, start), thing(2, plus(start, 2)), thing(3, plus(start, 6), { kind: "long", km: 20, mins: 115 }), thing(4, plus(start, 7)), thing(5, plus(start, 13), { kind: "long", km: 22, mins: 126 })] }, r = review(d, start);
+  assert.equal(r.ran, 0); assert.equal(r.ideas[0].key, "ease"); assert.ok(r.ideas[0].ops.length === 2 && r.ideas[0].on); const after = r.ideas[0].ops.reduce<Data>((x, o) => applyOp(x, o), d); assert.ok((after.things[4].data as Session).km < 22);
+  assert.equal(freeDays(d, d.things[1] as any, start).length, 6);
+});
+test("splits come out right", () => { const n = 301, t = trace([{ type: "distance", data: Array.from({ length: n }, (_, i) => i * 10) }, { type: "time", data: Array.from({ length: n }, (_, i) => i * 3) }, { type: "heartrate", data: Array(n).fill(150) }])!; assert.deepEqual(t.splits, [300, 300, 300]); assert.equal(t.km.length, 100); });
+test("paid questions stop at the day's share", async () => { const q = await fresh(); assert.deepEqual([await mayAsk(q, "A", T, "meal", 2), await mayAsk(q, "A", T, "meal", 2), await mayAsk(q, "A", T, "meal", 2), await mayAsk(q, "B", T, "meal", 2)], [true, true, false, true]); });
