@@ -5,8 +5,9 @@ import { swapOps } from "@/lib/make";
 import { detail, hms, long, rows, title } from "@/lib/paces";
 import { kmOf, ranOf, review, weekOf } from "@/lib/review";
 import { BLANK, is, type Op, type Session, type SessionKind, type Thing } from "@/lib/types";
-import { Btn, colour, other, Send, Sheet, Tick, Top, useC, uuid } from "./bits";
+import { Btn, colour, other, Sheet, Tick, Top, useC, uuid } from "./bits";
 import { Icon, Shape } from "./draw";
+import { Send } from "./send";
 import { Move, Sent, start, Work } from "./today";
 
 type S = Extract<Thing, { kind: "session" }>;
