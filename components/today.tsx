@@ -9,9 +9,10 @@ import { beats, detail, hms, isRun, long, parts, paces, title } from "@/lib/pace
 import { freeDays, scaled } from "@/lib/review";
 import { headline, note, WORK } from "@/lib/words";
 import { BLANK, is, type Op, type Session, type Thing } from "@/lib/types";
-import { Btn, colour, num, other, Send, Sheet, Stat, Tick, useC, uuid } from "./bits";
+import { Btn, colour, num, other, Sheet, Stat, Tick, useC, uuid } from "./bits";
 import { Icon, ONE, Pass, Scene, Shape, SKIES } from "./draw";
 import { Moves } from "./figure";
+import { Send } from "./send";
 
 type S = Extract<Thing, { kind: "session" }>;
 export function start(d: { acts: { who: string; day: string }[]; things: Thing[] }, who: string, today: string) { const mine = d.things.filter(is("session")).filter((t) => t.who === who && t.data.plan); return mine.length ? mine.reduce((a, t) => (t.day < a ? t.day : a), today) : today; }
