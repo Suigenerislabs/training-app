@@ -13,9 +13,16 @@ export function Me({ part, account }: { part?: string; account: ReactNode }) {
   return <main><section><Top title="Settings" to="" /><h1>{d.me}</h1></section>
     <section><h2>Your answers</h2><div>{STEPS.slice(0, 5).map((s, i) => <Line key={s} l={s} v={i === 1 ? hms(p.goal.mins) : "Change"} onClick={() => go(`me/${i}`)} />)}</div><Btn kind="quiet" onClick={() => setAsk(true)}>Build my plan again</Btn></section>
     <section><h2>Your watch</h2><div><Line l="Garmin history" x="Runs, sleep, heart rate" v={l ? G[l.garmin] : ""} warn={l?.garmin === "key"} /><Line l="Sending sessions" x="Through intervals.icu" v={l ? G[l.watch] : ""} warn={l?.watch === "key"} />{l?.at && <Line l="Last checked" v={new Date(l.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} />}</div>{l && (l.garmin !== "none" || l.watch !== "none") && <Btn kind="soft" disabled={busy} onClick={async () => { setBusy(true); await check(); setBusy(false); say("Checked."); }}>{busy ? "Checking" : "Check now"}</Btn>}</section>
+    {d.ai && <Spend />}
     <Remind />
     <section><h2>Your account</h2>{account}</section>
     {ask && <Sheet label="Build the plan again" close={() => { setAsk(false); if (part) go("me"); }}><h2>Build the plan again from today?</h2><p className="ink">What you’ve done stays. Everything still to come is replaced, including sessions you moved.</p><Btn onClick={() => { send(planOps(d, p, today, uuid)); setAsk(false); go("week"); say("New plan, from today."); }}>Build it again</Btn><Btn kind="quiet" onClick={() => setAsk(false)}>Keep the plan I have</Btn></Sheet>}</main>;
+}
+/** What AI has cost both people together. */
+function Spend() {
+  const [s, setS] = useState<{ cents: number; limit: number } | null>(null);
+  useEffect(() => { fetch("/api/coach").then(async (r) => { if (r.ok) setS(await r.json()); }).catch(() => {}); }, []);
+  return s && <section><h2>AI this month</h2><div><Line l="Spent by both of you" x="Meal photos and the coach" v={"$" + (s.cents / 100).toFixed(2)} /><Line l="It stops by itself at" v={"$" + (s.limit / 100).toFixed(2)} /></div></section>;
 }
 type How = "" | "home" | "off" | "on" | "blocked" | "busy" | "failed";
 const json = (method: string, body: object) => fetch("/api/phone", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

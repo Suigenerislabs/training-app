@@ -38,7 +38,7 @@ export function Log() {
   const undo = (what: "water" | "coffee") => { const t = drinks.filter((x) => x.data.what === what).at(-1); if (t) send([{ t: "put", kind: "drink", id: t.id, gone: true }]); };
   async function ask(body: { image: string } | { text: string }, shown: string | null) {
     setOops(""); setBusy(shown ? "Reading your plate" : "Working it out");
-    try { const res = await fetch("/api/meal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(60_000) }); if (res.ok) { setRead({ ...(await res.json()), photo: shown }); scrollTo(0, 0); } else setOops(WHY[res.status] ?? "That didn’t work. Try once more, or type it."); } catch { setOops(WHY[0]); }
+    try { const res = await fetch("/api/meal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(60_000) }); if (res.ok) { setRead({ ...(await res.json()), photo: shown }); scrollTo(0, 0); } else setOops(res.status === 429 && (await res.json().catch(() => ({}))).why === "month" ? "This month’s AI limit is used up, so nothing more is spent. Usuals, barcodes and typed numbers still work." : WHY[res.status] ?? "That didn’t work. Try once more, or type it."); } catch { setOops(WHY[0]); }
     setBusy("");
   }
   async function product(c: string) { setBusy("Looking it up"); setOops(""); try { const res = await fetch(`/api/code?c=${c}`); if (res.ok) setPacket(await res.json()); else setOops(res.status === 404 ? "That product isn’t in the free food list. Take a photo of the label instead." : "The food list didn’t answer. Try a photo instead."); } catch { setOops(WHY[0]); } setBusy(""); }

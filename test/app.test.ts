@@ -11,7 +11,8 @@ import { match } from "../lib/match.ts";
 import { readOps } from "../lib/ops.ts";
 import { keyFor, nameOf, people } from "../lib/people.ts";
 import { freeDays, review } from "../lib/review.ts";
-import { applyOps, mayAsk, readAll, type Query } from "../lib/store.ts";
+import { cents, most } from "../lib/cost.ts";
+import { applyOps, hold, mayAsk, readAll, settle, spent, type Query } from "../lib/store.ts";
 import { syncOne } from "../lib/sync.ts";
 import { applyOp, BLANK, EMPTY, PROFILE, type Activity, type Data, type Morning, type Op, type Session, type Thing } from "../lib/types.ts";
 import { asText, trace } from "../lib/watch.ts";
@@ -124,3 +125,11 @@ test("the Sunday review eases off when it should", () => {
 });
 test("splits come out right", () => { const n = 301, t = trace([{ type: "distance", data: Array.from({ length: n }, (_, i) => i * 10) }, { type: "time", data: Array.from({ length: n }, (_, i) => i * 3) }, { type: "heartrate", data: Array(n).fill(150) }])!; assert.deepEqual(t.splits, [300, 300, 300]); assert.equal(t.km.length, 100); });
 test("paid questions stop at the day's share", async () => { const q = await fresh(); assert.deepEqual([await mayAsk(q, "A", T, "meal", 2), await mayAsk(q, "A", T, "meal", 2), await mayAsk(q, "A", T, "meal", 2), await mayAsk(q, "B", T, "meal", 2)], [true, true, false, true]); });
+test("AI stops at the month's limit, and starts again the next month", async () => {
+  const q = await fresh(), held = most("claude-opus-5-6", 6000);
+  assert.ok(held > cents("claude-opus-5-6", { input_tokens: 9000, output_tokens: 6000 }));
+  assert.equal(await hold(q, T, 301, 300), false);
+  assert.equal(await hold(q, T, 100, 300), true); await settle(q, T, 100, 2.5); assert.equal(await spent(q, T), 2.5);
+  const many = await Promise.all(Array.from({ length: 5 }, () => hold(q, T, 100, 300))); assert.equal(many.filter(Boolean).length, 2);
+  assert.equal(await hold(q, "2027-02-01", 100, 300), true);
+});

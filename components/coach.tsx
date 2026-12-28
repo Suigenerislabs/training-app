@@ -20,7 +20,7 @@ export function Coach() {
     try {
       const res = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ talk: next.slice(-7).map(({ me, text }) => ({ me, text })) }), signal: AbortSignal.timeout(60_000) });
       if (res.ok) { const r = await res.json(); setTalk([...next, { me: false, text: r.answer.slice(0, 4000), changes: r.changes, stop: r.stop }]); }
-      else { setTalk(before); setText(q); setOops(res.status === 429 ? "That’s the day’s limit for questions. Back tomorrow." : res.status === 503 ? "The coach isn’t switched on yet. It needs an Anthropic key in Vercel." : "No answer that time. Try again."); }
+      else { setTalk(before); setText(q); setOops(res.status === 429 && (await res.json().catch(() => ({}))).why === "month" ? "This month’s AI limit is used up, so nothing more is spent. The coach is back on the 1st." : res.status === 429 ? "That’s the day’s limit for questions. Back tomorrow." : res.status === 503 ? "The coach isn’t switched on yet. It needs an Anthropic key in Vercel." : "No answer that time. Try again."); }
     } catch { setTalk(before); setText(q); setOops("No signal. Try again when you’re back."); }
     setBusy(false);
   }

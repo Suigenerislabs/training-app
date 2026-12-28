@@ -48,3 +48,11 @@ export async function readAll(q: Query, me: string, names: string[], today: stri
 export async function mayAsk(q: Query, who: string, day: string, what: "meal" | "coach", most: number): Promise<boolean> {
   return (await q("insert into ai_use (who, day, what, n) values ($1, $2, $3, 1) on conflict (who, day, what) do update set n = ai_use.n + 1 where ai_use.n < $4 returning n", [who, day, what, most])).rows.length > 0;
 }
+/** The month's AI money, in US cents, for both people together. The most a call could cost is set aside first, so the limit holds. */
+export async function hold(q: Query, day: string, cents: number, limit: number): Promise<boolean> {
+  if (cents > limit) return false;
+  return (await q("insert into ai_spend (month, cents) values ($1, $2::numeric) on conflict (month) do update set cents = ai_spend.cents + $2::numeric where ai_spend.cents + $2::numeric <= $3::numeric returning month", [day.slice(0, 7), cents, limit])).rows.length > 0;
+}
+/** Swaps what was set aside for what the call really cost. */
+export const settle = async (q: Query, day: string, held: number, real: number) => void (await q("update ai_spend set cents = greatest(0, cents - $2::numeric + $3::numeric) where month = $1", [day.slice(0, 7), held, real]));
+export const spent = async (q: Query, day: string): Promise<number> => Number((await q("select cents from ai_spend where month = $1", [day.slice(0, 7)])).rows[0]?.cents ?? 0);

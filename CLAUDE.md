@@ -8,6 +8,7 @@
 - Each change shows at once and waits on the phone until the server has it. Anything new that people log goes through `send`.
 - Database changes are a new numbered file in `db/`. Never edit one that has run.
 - Meal photos use the small model, are shrunk first and are never stored. The coach only suggests; a tap makes the change.
+- Every paid AI call goes through `paid` in `lib/paid.ts`, which keeps the month's spending under `AI_LIMIT`.
 - Words: plain, short, no guilt. Never tell anyone to make up a missed session. Pain or worrying signs mean stop, not adjust.
 - Look: flat shapes, 4px corners, Sofia Sans. Orange is the first person, lilac the second, yellow is for today and done. Text at least 13px, tap targets at least 44px.
 - Before pushing: `npm test`, `npm run typecheck`, `npm run build`.
