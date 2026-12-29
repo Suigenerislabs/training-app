@@ -3,6 +3,7 @@
 - This repo is public. Never write names, email addresses, race times, health details or keys in it, not in tests, comments or commit messages either. Settings go in Vercel.
 - No sign-in bypass, not even for tests. To look at screens, bundle `components/app.tsx` outside the repo with a stand-in for `/api`. That file knows nothing about sign-in.
 - Planned sessions carry heart rate, never pace. Pace is shown as a guide only.
+- The one door besides sign-in is a widget's key (`lib/widget.ts`). It reads one person's own day (`card`) and changes nothing. Only its hash is stored, and the person can turn it off. A test checks it. Never widen it.
 - What one person keeps private must never reach the other's phone. `visible` in `lib/store.ts` decides, and a test checks it.
 - A workout sent to a friend goes in the link itself (`lib/friend.ts`): no name, day, heart rate or pace. `/w` never reads the database or sign-in, and a test checks what the link holds.
 - `applyOp` in `lib/types.ts` (phone) and `applyOps` in `lib/store.ts` (server) must follow the same rule. A test checks it.

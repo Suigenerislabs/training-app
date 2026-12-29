@@ -4,6 +4,7 @@ import { hms } from "@/lib/paces";
 import { planOps } from "@/lib/make";
 import { Btn, Line, Sheet, Top, useC, uuid } from "./bits";
 import { Setup, STEPS } from "./setup";
+import { Widget } from "./widget";
 
 /** Settings: every setup step again, the connections, and reminders. */
 export function Me({ part, account }: { part?: string; account: ReactNode }) {
@@ -15,6 +16,7 @@ export function Me({ part, account }: { part?: string; account: ReactNode }) {
     <section><h2>Your watch</h2><div><Line l="Garmin history" x="Runs, sleep, heart rate" v={l ? G[l.garmin] : ""} warn={l?.garmin === "key"} /><Line l="Sending sessions" x="Through intervals.icu" v={l ? G[l.watch] : ""} warn={l?.watch === "key"} />{l?.at && <Line l="Last checked" v={new Date(l.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} />}</div>{l && (l.garmin !== "none" || l.watch !== "none") && <Btn kind="soft" disabled={busy} onClick={async () => { setBusy(true); await check(); setBusy(false); say("Checked."); }}>{busy ? "Checking" : "Check now"}</Btn>}</section>
     {d.ai && <Spend />}
     <Remind />
+    <Widget />
     <section><h2>Your account</h2>{account}</section>
     {ask && <Sheet label="Build the plan again" close={() => { setAsk(false); if (part) go("me"); }}><h2>Build the plan again from today?</h2><p className="ink">What you’ve done stays. Everything still to come is replaced, including sessions you moved.</p><Btn onClick={() => { send(planOps(d, p, today, uuid)); setAsk(false); go("week"); say("New plan, from today."); }}>Build it again</Btn><Btn kind="quiet" onClick={() => setAsk(false)}>Keep the plan I have</Btn></Sheet>}</main>;
 }

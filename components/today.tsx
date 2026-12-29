@@ -5,7 +5,7 @@ import { targets } from "@/lib/food";
 import { bedtime, passes, plannedOn, three } from "@/lib/good";
 import { signs } from "@/lib/load";
 import { planOps } from "@/lib/make";
-import { beats, detail, hms, isRun, long, parts, paces, title } from "@/lib/paces";
+import { beats, detail, hms, isRun, long, parts, paces, title, zoneOf } from "@/lib/paces";
 import { freeDays, scaled } from "@/lib/review";
 import { headline, note, WORK } from "@/lib/words";
 import { BLANK, is, type Op, type Session, type Thing } from "@/lib/types";
@@ -22,7 +22,7 @@ export function Who({ sel, set }: { sel: string; set: (w: string) => void }) {
 }
 /** What to do, how long, and the heart rate to hold. */
 export function Facts({ s, mine }: { s: Session; mine: boolean }) {
-  const { d } = useC(), p = d.mine, zone = s.reps ? (s.kind === "marathon" ? "steady" : "hard") : s.kind === "race" ? "steady" : s.kind === "half" ? "hard" : "easy", hr = mine && s.kind !== "strength" && s.kind !== "swim" && s.kind !== "other" ? beats(p.body, zone) : null, pace = paces(p), at = s.kind === "race" ? p.goal.mins / p.goal.km : s.kind === "half" ? pace.half : zone === "hard" ? pace.threshold : zone === "steady" ? pace.marathon : pace.easy;
+  const { d } = useC(), p = d.mine, zone = zoneOf(s), hr = mine && s.kind !== "strength" && s.kind !== "swim" && s.kind !== "other" ? beats(p.body, zone) : null, pace = paces(p), at = s.kind === "race" ? p.goal.mins / p.goal.km : s.kind === "half" ? pace.half : zone === "hard" ? pace.threshold : zone === "steady" ? pace.marathon : pace.easy;
   return <div className="stats"><Stat v={s.km ? `${s.km} km` : long(s.mins)} l={s.km ? `about ${long(s.mins)}` : "give or take"} />{hr && <Stat v={hr} l={s.reps ? "heart rate, hard parts" : "heart rate"} />}{mine && isRun(s.kind) && <Stat v={hms(at, true)} l="pace, a guide only" />}</div>;
 }
 export function Today() {

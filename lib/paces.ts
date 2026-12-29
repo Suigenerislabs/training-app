@@ -28,6 +28,9 @@ export function beats(b: Profile["body"], z: Zone): string | null {
   return t && z !== "fast" ? `${Math.round(t * PART[z][0])}–${Math.round(t * PART[z][1])}` : null;
 }
 
+/** How hard the main part of a session is. */
+export const zoneOf = (s: Pick<Session, "kind" | "reps">): "easy" | "steady" | "hard" => (s.reps ? (s.kind === "marathon" ? "steady" : "hard") : s.kind === "race" ? "steady" : s.kind === "half" ? "hard" : "easy");
+
 export type Part = { name: string; mins: number; km: number | null; effort: number; zone: Zone; part: "warmup" | "active" | "recovery" | "cooldown" };
 type Shape = Pick<Session, "kind" | "km" | "mins" | "reps" | "goalKm" | "strides">;
 /** One session as a row of parts: what the shapes are drawn from, and what the watch is told. */
