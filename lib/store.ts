@@ -33,7 +33,7 @@ export function visible(t: Thing, me: string, share: Profile["share"]): Thing | 
 }
 export async function readAll(q: Query, me: string, names: string[], today: string): Promise<Data & { found: Partial<Profile["body"]> | null }> {
   const rows = (await q("select who, profile, found, garmin, watch, checked_at from people")).rows, row = (w: string) => rows.find((r) => r.who === w), other = names.find((n) => n !== me), mine = whole(row(me)?.profile), them = other && row(other) ? whole(row(other).profile) : null, share = them?.share ?? PROFILE.share, both = names.length ? names : [me];
-  const things = (await q(`select id, who, kind, ${YMD}, data from things where not gone and who = any($1) and (kind in ('session', 'usual', 'weight', 'tick', 'feel') or day >= $2) and day >= $3 order by day, id`, [both, plus(today, -35), plus(today, -400)])).rows as Thing[];
+  const things = (await q(`select id, who, kind, ${YMD}, data from things where not gone and who = any($1) and (kind in ('session', 'usual', 'weight', 'tick', 'feel') or day >= $2 or (kind = 'lift' and day >= $4)) and day >= $3 order by day, id`, [both, plus(today, -35), plus(today, -400), plus(today, -120)])).rows as Thing[];
   const acts = (await q(`select id, who, ${YMD}, data from acts where who = any($1) and day >= $2 order by day, id`, [both, plus(today, -370)])).rows.map((r) => ({ ...r.data, id: r.id, who: r.who, day: r.day, ...(r.who !== me && !share.heart ? { hr: null, maxHr: null } : {}) })) as Activity[];
   const mornings = (await q(`select who, ${YMD}, data from mornings where who = any($1) and day >= $2 order by day`, [both, plus(today, -400)])).rows.map((r) => {
     const m = { who: r.who, day: r.day, ...r.data } as Morning;
