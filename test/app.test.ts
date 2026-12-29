@@ -7,6 +7,7 @@ import { linkFor, readLink, sum } from "../lib/friend.ts";
 import { goodCode, targets } from "../lib/food.ts";
 import { found, mornings, activity } from "../lib/garmin.ts";
 import { bedtime, passes, three } from "../lib/good.ts";
+import { full, gym, heavier, lighter, offers, setsText, target, typed } from "../lib/gym.ts";
 import { base, bestRace, signs, weeks } from "../lib/load.ts";
 import { match } from "../lib/match.ts";
 import { readOps } from "../lib/ops.ts";
@@ -38,13 +39,14 @@ const OPS: Op[] = [
   { t: "put", kind: "session", id: id(9), day: T, data: { kind: "other", name: "Golf", mins: 240, done: T } }, { t: "put", kind: "drink", id: id(9), data: { ml: 1 } },
   { t: "put", kind: "weight", id: id(10), day: T, data: { kg: 70 } }, { t: "put", kind: "weight", id: id(10), gone: true }, { t: "put", kind: "weight", id: id(10), day: T, data: { kg: 71 } },
   { t: "put", kind: "usual", id: id(11), day: T, data: { name: "Cereal", kcal: 200, p: 5 } }, { t: "put", kind: "usual", id: id(11), data: { name: "Cereal, milk", kcal: 320 } }, { t: "put", kind: "usual", id: id(12), data: { kcal: 1 } },
+  { t: "put", kind: "lift", id: id(13), day: T, data: { name: "Squat", kg: 40, n: 8, at: 1 } }, { t: "put", kind: "lift", id: id(13), data: { kg: 42.5 } }, { t: "put", kind: "lift", id: id(14), day: T, data: { name: "Squat", n: 8 } }, { t: "put", kind: "lift", id: id(14), gone: true },
 ];
 const tidy = (d: Pick<Data, "things" | "mine">) => ({ mine: d.mine, things: [...d.things].sort((a, b) => a.id.localeCompare(b.id)) });
 test("the phone predicts the server, and sending twice changes nothing", async () => {
   assert.ok(readOps({ v: "1", ops: OPS })); const q = await fresh();
   await applyOps(q, OPS, "A"); const one = tidy(await readAll(q, "A", ["A", "B"], T));
   assert.deepEqual(tidy(OPS.reduce<Data>((d, o) => applyOp(d, o), { ...EMPTY, me: "A" })), one);
-  assert.deepEqual(one.things.map((t) => t.id), [1, 3, 4, 7, 8, 9, 10, 11].map(id)); assert.equal((one.things[0].data as Session).time, null);
+  assert.deepEqual(one.things.map((t) => t.id), [1, 3, 4, 7, 8, 9, 10, 11, 13].map(id)); assert.equal((one.things[0].data as Session).time, null);
 });
 test("one person's changes never touch the other's, apart from a start time", async () => {
   const q = await fresh(); await applyOps(q, OPS, "A"); const before = tidy(await readAll(q, "A", ["A", "B"], T));
@@ -60,10 +62,10 @@ test("the other person sees training, and only the switches that are on", async 
   let b = await readAll(q, "B", ["A", "B"], T); const text = () => JSON.stringify({ ...b, mine: 0 });
   assert.deepEqual([...new Set(b.things.map((t) => t.kind))], ["session"]); assert.equal(b.mornings.length, 0); assert.equal(b.acts[0].hr, null); assert.ok(!/secret|"kg"|sore|gentle/.test(text())); assert.equal((b.things.find((t) => t.id === id(1))!.data as Session).felt, null);
   await applyOps(q, [{ t: "me", data: { share: { sleep: true, heart: false, recovery: false, food: true } } }], "A"); b = await readAll(q, "B", ["A", "B"], T);
-  assert.equal(b.mornings[0].sleep, 400); assert.equal(b.mornings[0].rest, null); assert.equal(b.mornings[0].hrv, null); assert.ok(b.things.some((t) => t.kind === "food")); assert.ok(!b.things.some((t) => t.kind === "feel" || t.kind === "usual")); assert.ok(!/secret|sore/.test(text()));
+  assert.equal(b.mornings[0].sleep, 400); assert.equal(b.mornings[0].rest, null); assert.equal(b.mornings[0].hrv, null); assert.ok(b.things.some((t) => t.kind === "food")); assert.ok(!b.things.some((t) => t.kind === "feel" || t.kind === "usual" || t.kind === "lift")); assert.ok(!/secret|sore/.test(text()));
 });
 test("bad changes are refused", () => {
-  for (const o of [{}, { t: "put", kind: "x", id: id(1) }, { t: "put", kind: "food", id: "1" }, { t: "put", kind: "food", id: id(1), day: "2027-02-30" }, { t: "put", kind: "food", id: id(1), data: { kcal: -1 } }, { t: "put", kind: "drink", id: id(1), data: { kcal: 1 } }, { t: "put", kind: "food", id: id(1), who: "B" }, { t: "time", id: id(1), time: "25:00" }, { t: "me", data: { week: [] } }, { t: "me", data: { who: "B" } }]) assert.equal(readOps({ v: null, ops: [o] }), null, JSON.stringify(o));
+  for (const o of [{}, { t: "put", kind: "x", id: id(1) }, { t: "put", kind: "food", id: "1" }, { t: "put", kind: "food", id: id(1), day: "2027-02-30" }, { t: "put", kind: "food", id: id(1), data: { kcal: -1 } }, { t: "put", kind: "drink", id: id(1), data: { kcal: 1 } }, { t: "put", kind: "food", id: id(1), who: "B" }, { t: "time", id: id(1), time: "25:00" }, { t: "put", kind: "lift", id: id(1), data: { n: 1.5 } }, { t: "put", kind: "lift", id: id(1), data: { kg: 501 } }, { t: "me", data: { week: [] } }, { t: "me", data: { who: "B" } }]) assert.equal(readOps({ v: null, ops: [o] }), null, JSON.stringify(o));
 });
 test("only the two addresses get in", () => {
   const s = "Ann=ann@x.com, Ben = Ben@X.com,Cat=cat@x.com"; assert.deepEqual(people(s), ["Ann", "Ben"]); assert.equal(nameOf("BEN@x.com", s), "Ben");
@@ -175,4 +177,21 @@ test("the widget shows the day, and nothing it was not meant to", async () => {
   await applyOps(q, [{ t: "put", kind: "session", id: id(1), data: { done: T, did: { km: 8.1, mins: 47, hr: 138, act: "g1" } } }, { t: "me", data: { food: { ...PROFILE.food, water: false, aim: "off" } } }], "A"); const after = await read("A"); assert.deepEqual([after.lines, after.meters, after.three[0].on], [["Done, 8.1 km"], [], true]);
   await applyOps(q, [{ t: "me", data: { paused: T } }], "A"); assert.deepEqual([(await read("A")).title, (await read("A")).three], ["Paused", []]);
   const s = scriptFor("https://x.test", "k"); assert.ok(s.includes('HOME = "https://x.test", KEY = "k"') && !s.includes("__")); new (Object.getPrototypeOf(async () => {}).constructor)(s);
+});
+test("the gym log knows what to do, what was lifted last time and what is done", () => {
+  const lift = (n: number, day: string, name: string, kg: number, reps: number, o = {}): Thing => ({ id: id(n), who: "A", kind: "lift", day, data: { name, kg, n: reps, secs: false, at: n, ...o } }), d = (things: Thing[], gentle = false): Data => ({ ...EMPTY, me: "A", mine: { ...PROFILE, gentle }, things });
+  for (const g of [false, true]) for (const r of gym(d([], g), T)) { assert.ok(r.sets >= 1 && r.n >= 1 && r.moves.every((m) => m.figure && m.next.kg === 0 && m.next.n === r.n), r.name); assert.equal(r.done, 0); }
+  assert.deepEqual([target("3 × 8 a side"), target("3 × 30 to 45 seconds"), target("1 minute. Belly")], [{ sets: 3, n: 8, secs: false }, { sets: 3, n: 30, secs: true }, { sets: 1, n: 60, secs: true }]);
+  const old = plus(T, -7), rows = gym(d([lift(9, T, "Squat", 45, 6), lift(8, T, "squat", 42.5, 8), lift(1, plus(T, -14), "Squat", 30, 8), lift(2, old, "Squat", 40, 8), lift(3, old, "Squat", 40, 7), lift(4, old, "Press-up", 0, 12), { ...lift(5, T, "Squat", 99, 1), who: "B" }, lift(6, T, "Bench press", 50, 10)]), T, [{ name: "Leg curl", secs: false }, { name: "SQUAT", secs: false }]);
+  assert.deepEqual(rows.map((r) => r.name).slice(5), ["Plank", "Bench press", "Leg curl"]); const [squat] = rows, row = rows.find((r) => r.name === "Row or press-up")!;
+  assert.deepEqual([squat.done, full(squat), squat.moves[0].last!.day, setsText(squat.moves[0].last!.sets), setsText(squat.moves[0].today.map((t) => t.data)), squat.moves[0].next], [2, false, old, "40\u00a0kg × 8, 7", "42.5\u00a0kg × 8, then 45\u00a0kg × 6", { kg: 45, n: 6 }]);
+  assert.deepEqual([row.moves.map((m) => m.name), row.pick, row.moves[1].next, full(rows[6]), full(rows[7])], [["Row", "Press-up"], 1, { kg: 0, n: 12 }, true, false]);
+  assert.equal(setsText([{ name: "Plank", kg: 0, n: 30, secs: true, at: 1 }, { name: "Plank", kg: 0, n: 40, secs: true, at: 2 }]), "30, 40 seconds");
+  assert.deepEqual([typed("22,5", 500, false), typed("", 500, false), typed("8.4", 999, true), typed("x", 999, true), typed(".", 9, false), typed("501", 500, false), typed("-1", 9, false)], [22.5, 0, 8, null, null, null, null]);
+  assert.deepEqual([heavier(9), heavier(10), lighter(10), lighter(11), lighter(0), heavier(500)], [10, 12.5, 9, 10, 0, 500]);
+  const past = d([lift(1, old, "Cable row", 20, 10)], true); assert.deepEqual(offers(past, T, gym(past, T)).map((x) => x.name), ["Cable row"]);
+});
+test("last time's weights stay on the phone for four months, and only on their owner's", async () => {
+  const q = await fresh(), put = (n: number, day: string): Op => ({ t: "put", kind: "lift", id: id(n), day, data: { name: "Squat", kg: 40, n: 8, at: n } }); await applyOps(q, [put(1, plus(T, -100)), put(2, plus(T, -130)), { t: "me", data: { share: { sleep: true, heart: true, recovery: true, food: true } } }], "A");
+  assert.deepEqual((await readAll(q, "A", ["A", "B"], T)).things.map((t) => t.id), [id(1)]); assert.deepEqual((await readAll(q, "B", ["A", "B"], T)).things, []);
 });
