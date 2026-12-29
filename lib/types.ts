@@ -13,14 +13,16 @@ export type Drink = { ml: number; what: "water" | "coffee" };
 export type Tick = { what: "care" | "bed" };
 export type Weight = { kg: number };
 export type Feel = { legs: number | null; run: "good" | "sore" | "stop" | null };
-export type KindMap = { session: Session; food: Food; usual: Usual; drink: Drink; tick: Tick; weight: Weight; feel: Feel };
+/** One set at the gym, each its own record so that two places logging at once never overwrite each other. `n` counts reps, or seconds when `secs`. `at` is when, for the order. */
+export type Lift = { name: string; kg: number; n: number; secs: boolean; at: number };
+export type KindMap = { session: Session; food: Food; usual: Usual; drink: Drink; tick: Tick; weight: Weight; feel: Feel; lift: Lift };
 export type Kind = keyof KindMap;
 export type Thing<K extends Kind = Kind> = { [P in K]: { id: string; who: string; kind: P; day: string; data: KindMap[P] } }[K];
 
 export const BLANK: KindMap = {
   session: { kind: "other", km: 0, mins: 0, time: null, name: null, reps: null, goalKm: 0, strides: 0, plan: false, why: null, done: null, skip: false, felt: null, did: null },
   food: { name: "", kcal: 0, p: 0, c: 0, f: 0, time: null }, usual: { name: "", kcal: 0, p: 0, c: 0, f: 0 },
-  drink: { ml: 0, what: "water" }, tick: { what: "care" }, weight: { kg: 0 }, feel: { legs: null, run: null },
+  drink: { ml: 0, what: "water" }, tick: { what: "care" }, weight: { kg: 0 }, feel: { legs: null, run: null }, lift: { name: "", kg: 0, n: 0, secs: false, at: 0 },
 };
 
 export type DayKind = "Run" | "Long run" | "Strength" | "Ride" | "Swim" | "Golf or padel" | "Off";

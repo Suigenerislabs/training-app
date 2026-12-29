@@ -6,6 +6,7 @@
 - The one door besides sign-in is a widget's key (`lib/widget.ts`). It reads one person's own day (`card`) and changes nothing. Only its hash is stored, and the person can turn it off. A test checks it. Never widen it.
 - What one person keeps private must never reach the other's phone. `visible` in `lib/store.ts` decides, and a test checks it.
 - A workout sent to a friend goes in the link itself (`lib/friend.ts`): no name, day, heart rate or pace. `/w` never reads the database or sign-in, and a test checks what the link holds.
+- Gym sets (`lift`) are one record each, and only their owner sees them. What to do, last time and what is logged come from `gym` in `lib/gym.ts`, for the app and the widget alike. `/#gym` opens today’s log; keep that address.
 - `applyOp` in `lib/types.ts` (phone) and `applyOps` in `lib/store.ts` (server) must follow the same rule. A test checks it.
 - Each change shows at once and waits on the phone until the server has it. Anything new that people log goes through `send`.
 - Database changes are a new numbered file in `db/`. Never edit one that has run.
