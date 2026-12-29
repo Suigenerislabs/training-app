@@ -19,7 +19,7 @@ import { syncOne } from "../lib/sync.ts";
 import { applyOp, BLANK, EMPTY, PROFILE, type Activity, type Data, type Morning, type Op, type Session, type Thing } from "../lib/types.ts";
 import { add, change, loggedFrom, total } from "../lib/usual.ts";
 import { asText, trace } from "../lib/watch.ts";
-import { card, dropKey, hasKey, makeKey, whose } from "../lib/widget.ts";
+import { addSet, card, dropKey, hasKey, makeKey, whose } from "../lib/widget.ts";
 import { scriptFor } from "../lib/widget-script.ts";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, T = "2027-01-06";
@@ -177,6 +177,7 @@ test("the widget shows the day, and nothing it was not meant to", async () => {
   await applyOps(q, [{ t: "put", kind: "session", id: id(1), data: { done: T, did: { km: 8.1, mins: 47, hr: 138, act: "g1" } } }, { t: "me", data: { food: { ...PROFILE.food, water: false, aim: "off" } } }], "A"); const after = await read("A"); assert.deepEqual([after.lines, after.meters, after.three[0].on], [["Done, 8.1 km"], [], true]);
   await applyOps(q, [{ t: "me", data: { paused: T } }], "A"); assert.deepEqual([(await read("A")).title, (await read("A")).three], ["Paused", []]);
   const s = scriptFor("https://x.test", "k"); assert.ok(s.includes('HOME = "https://x.test", KEY = "k"') && !s.includes("__")); new (Object.getPrototypeOf(async () => {}).constructor)(s);
+  new (Object.getPrototypeOf(async () => {}).constructor)(await readFile(new URL("../public/widget.js", import.meta.url), "utf8"));
 });
 test("the gym log knows what to do, what was lifted last time and what is done", () => {
   const lift = (n: number, day: string, name: string, kg: number, reps: number, o = {}): Thing => ({ id: id(n), who: "A", kind: "lift", day, data: { name, kg, n: reps, secs: false, at: n, ...o } }), d = (things: Thing[], gentle = false): Data => ({ ...EMPTY, me: "A", mine: { ...PROFILE, gentle }, things });
@@ -194,4 +195,18 @@ test("the gym log knows what to do, what was lifted last time and what is done",
 test("last time's weights stay on the phone for four months, and only on their owner's", async () => {
   const q = await fresh(), put = (n: number, day: string): Op => ({ t: "put", kind: "lift", id: id(n), day, data: { name: "Squat", kg: 40, n: 8, at: n } }); await applyOps(q, [put(1, plus(T, -100)), put(2, plus(T, -130)), { t: "me", data: { share: { sleep: true, heart: true, recovery: true, food: true } } }], "A");
   assert.deepEqual((await readAll(q, "A", ["A", "B"], T)).things.map((t) => t.id), [id(1)]); assert.deepEqual((await readAll(q, "B", ["A", "B"], T)).things, []);
+});
+test("a widget's key can add a gym set to today's log, once, and nothing else", async () => {
+  const q = await fresh(), read = () => readAll(q, "A", ["A"], T), set = (o = {}) => ({ id: id(20), day: T, name: "Squat", kg: 40, n: 8, secs: false, at: 1, ...o });
+  await applyOps(q, [{ t: "me", data: { ready: true } }, { t: "put", kind: "food", id: id(4), day: T, data: { name: "Oats", kcal: 420 } }], "A"); await applyOps(q, [{ t: "me", data: { ready: true } }, { t: "put", kind: "lift", id: id(30), day: T, data: { name: "Squat", kg: 99, n: 9, secs: false, at: 1 } }], "B");
+  assert.equal(await addSet(q, await read(), T, set()), true); assert.equal(await addSet(q, await read(), T, set({ kg: 90 })), true, "sent twice"); const c = card(await read(), T).gym[0]; assert.deepEqual([c.name, c.done, c.now, c.kg, c.n], ["Squat", 1, "40\u00a0kg × 8", 40, 8]);
+  const before = JSON.stringify((await read()).things);
+  for (const bad of [null, set({ id: id(4) }), set({ id: id(30) })]) await addSet(q, await read(), T, bad); assert.equal(JSON.stringify((await read()).things), before, "nothing else can be touched"); assert.equal((await readAll(q, "B", ["B"], T)).things.filter((t) => t.kind === "lift").length, 1);
+  for (const bad of [set({ id: id(21), name: "Anything" }), set({ id: id(21), day: plus(T, -2) }), set({ id: id(21), day: plus(T, 1) }), set({ id: id(21), kg: 501 }), set({ id: id(21), n: 0 }), set({ id: id(21), secs: true }), set({ id: id(21), who: "B" }), set({ id: id(21), kind: "food" })]) assert.equal(await addSet(q, await read(), T, bad), false, JSON.stringify(bad));
+  await applyOps(q, [{ t: "me", data: { paused: T } }], "A"); assert.equal(await addSet(q, await read(), T, set({ id: id(22) })), false); assert.deepEqual(card(await read(), T).gym, []);
+});
+test("the widget's plus and minus take the same steps as the app", async () => {
+  const code = await readFile(new URL("../public/widget.js", import.meta.url), "utf8"), m = { exports: {} as any }, any: any = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => "" : any), apply: () => any, construct: () => any });
+  new Function("module", "Color", "Font", "FileManager", "config", code)(m, any, any, any, { widgetFamily: "medium" });
+  for (let kg = 0; kg <= 500; kg += 0.5) assert.deepEqual([m.exports.heavier(kg), m.exports.lighter(kg)], [heavier(kg), lighter(kg)]);
 });
