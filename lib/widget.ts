@@ -38,6 +38,10 @@ export function card(d: Data, today: string): Card {
   if (p.food.water) meters.push({ l: "Water", v: `${litres(water)} of ${litres(t.water)} l`, part: Math.min(1, water / t.water) });
   if (p.food.aim === "quiet") meters.push({ l: "Food", v: `${eaten.length} logged`, part: null });
   else if (p.food.aim !== "off") meters.push({ l: "Food", v: t.kcal ? `${num(kcal)} of ${num(t.kcal)}` : num(kcal), part: t.kcal ? Math.min(1, kcal / t.kcal) : null });
+  if (p.food.aim !== "quiet" && p.food.aim !== "off") for (const [on, l, k] of [[p.food.protein, "Protein", "p"], [p.food.carbs, "Carbs", "c"]] as const) if (on) {
+    const sum = Math.round(eaten.reduce((a, x) => a + x.data[k], 0)), goal = t[k];
+    meters.push({ l, v: goal ? `${sum} of ${goal} g` : `${sum} g`, part: goal ? Math.min(1, sum / goal) : null });
+  }
   if (p.paused) return { ...plain, title: "Paused", lines: ["Nothing is lost"], meters };
   const heart = s && (isRun(s.kind) || s.kind === "ride") ? beats(p.body, zoneOf(s)) : null;
   const lines = !s ? ["Rest is part of the plan"] : s.done ? [s.did?.km ? `Done, ${s.did.km} km` : "Done"] : [[s.mins ? long(s.mins) : "", s.time ? `from ${s.time}` : ""].filter(Boolean).join(", "), heart ? `Heart rate ${heart}` : ""].filter(Boolean);

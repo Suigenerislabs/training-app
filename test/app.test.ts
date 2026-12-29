@@ -175,4 +175,5 @@ test("the widget shows the day, and nothing it was not meant to", async () => {
   await applyOps(q, [{ t: "put", kind: "session", id: id(1), data: { done: T, did: { km: 8.1, mins: 47, hr: 138, act: "g1" } } }, { t: "me", data: { food: { ...PROFILE.food, water: false, aim: "off" } } }], "A"); const after = await read("A"); assert.deepEqual([after.lines, after.meters, after.three[0].on], [["Done, 8.1 km"], [], true]);
   await applyOps(q, [{ t: "me", data: { paused: T } }], "A"); assert.deepEqual([(await read("A")).title, (await read("A")).three], ["Paused", []]);
   const s = scriptFor("https://x.test", "k"); assert.ok(s.includes('HOME = "https://x.test", KEY = "k"') && !s.includes("__")); new (Object.getPrototypeOf(async () => {}).constructor)(s);
+  new (Object.getPrototypeOf(async () => {}).constructor)(await readFile(new URL("../public/widget.js", import.meta.url), "utf8"));
 });
