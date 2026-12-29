@@ -4,7 +4,7 @@ import { is, type Data, type Lift, type Thing } from "./types.ts";
 import { WORK } from "./words.ts";
 
 export type LiftThing = Extract<Thing, { kind: "lift" }>;
-/** Yesterday's news: the sets of the last day this exercise was done. */
+/** The sets of the last day this exercise was done. */
 export type Past = { day: string; sets: Lift[] };
 export type Move = { name: string; figure: FigureKey | null; today: LiftThing[]; last: Past | null; next: Pick<Lift, "kg" | "n"> };   // `next` is what the next set starts from
 export type Row = {
@@ -48,7 +48,7 @@ const kgs = (kg: number) => String(Math.round(kg * 100) / 100);
 export function setsText(sets: Lift[]): string {
   const groups: { kg: number; secs: boolean; n: number[] }[] = [];
   for (const s of sets) { const g = groups.at(-1); if (g && g.kg === s.kg && g.secs === s.secs) g.n.push(s.n); else groups.push({ kg: s.kg, secs: s.secs, n: [s.n] }); }
-  return groups.map((g) => `${g.kg ? `${kgs(g.kg)} kg × ` : ""}${g.n.join(", ")}${g.secs ? " seconds" : g.kg ? "" : g.n.length === 1 && g.n[0] === 1 ? " rep" : " reps"}`).join(", then ");
+  return groups.map((g) => `${g.kg ? `${kgs(g.kg)}\u00a0kg × ` : ""}${g.n.join(", ")}${g.secs ? " seconds" : g.kg ? "" : g.n.length === 1 && g.n[0] === 1 ? " rep" : " reps"}`).join(", then ");
 }
 /** What someone typed, as a number that may be saved. South African phones type a comma. */
 export function typed(s: string, most: number, whole: boolean): number | null {
