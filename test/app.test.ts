@@ -18,6 +18,8 @@ import { syncOne } from "../lib/sync.ts";
 import { applyOp, BLANK, EMPTY, PROFILE, type Activity, type Data, type Morning, type Op, type Session, type Thing } from "../lib/types.ts";
 import { add, change, loggedFrom, total } from "../lib/usual.ts";
 import { asText, trace } from "../lib/watch.ts";
+import { card, dropKey, hasKey, makeKey, whose } from "../lib/widget.ts";
+import { scriptFor } from "../lib/widget-script.ts";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, T = "2027-01-06";
 async function fresh(): Promise<Query> {
@@ -155,4 +157,22 @@ test("a changed usual takes the meals logged from it along, and undo puts them b
   const { ops, undo } = change(u, { name: " Cereal with milk ", ...add(cereal, milk) }, logged), want = { name: "Cereal with milk", kcal: 360, p: 13, c: 52, f: 11 }; assert.ok(readOps({ v: "1", ops })); const after = ops.reduce<Data>((x, o) => applyOp(x, o), d);
   assert.deepEqual(after.things.map((t) => (t.data as { kcal: number }).kcal), [360, 360, 250, 200, 200]); assert.deepEqual(after.things[0].data, want); assert.deepEqual(after.things[1].data, { ...want, time: "07:00" }); assert.deepEqual(undo.reduce<Data>((x, o) => applyOp(x, o), after), d);
   const odd = change(u, { name: "x".repeat(200), kcal: 1e9, p: -4, c: NaN, f: 1.234 }, []); assert.ok(readOps({ v: "1", ops: odd.ops })); assert.deepEqual((odd.ops[0] as any).data, { name: "x".repeat(120), kcal: 6000, p: 0, c: 0, f: 1.2 });
+});
+test("a widget's key opens one person's own day, and stops when it is replaced or turned off", async () => {
+  const q = await fresh(), both = ["A", "B"], a = await makeKey(q, "A"), b = await makeKey(q, "B");
+  assert.deepEqual([await whose(q, a, both), await whose(q, b, both), await whose(q, a, ["B"]), await whose(q, "", both), await whose(q, a.slice(1), both), await whose(q, `${a}x`, both)], ["A", "B", null, null, null, null]);
+  assert.ok(!JSON.stringify((await q("select * from widget_keys")).rows).includes(a), "only the hash is kept");
+  const again = await makeKey(q, "A"); assert.equal(await whose(q, a, both), null); assert.equal(await whose(q, again, both), "A");
+  await dropKey(q, "A"); assert.equal(await whose(q, again, both), null); assert.equal(await hasKey(q, "A"), false); assert.equal(await whose(q, b, both), "B");
+});
+test("the widget shows the day, and nothing it was not meant to", async () => {
+  const q = await fresh(), read = async (who: string) => card(await readAll(q, who, [who], T), T); assert.equal((await read("A")).title, "Almost there");
+  const body = { ...PROFILE.body, kg: 75, cm: 180, born: 1988, sex: "m" as const, lthr: 170 };
+  await applyOps(q, [{ t: "me", data: { ready: true, body, injury: "secret", stop: "secret" } }, { t: "put", kind: "session", id: id(1), day: T, data: S({ time: "05:15", why: "secret" }) }, { t: "put", kind: "session", id: id(2), day: plus(T, 1), data: S({ kind: "strength", km: 0, mins: 35 }) }, { t: "put", kind: "drink", id: id(3), day: T, data: { ml: 1250 } }, { t: "put", kind: "food", id: id(4), day: T, data: { name: "secret", kcal: 1420 } }, { t: "put", kind: "weight", id: id(5), day: T, data: { kg: 74.3 } }, { t: "put", kind: "feel", id: id(6), day: T, data: { run: "sore" } }], "A");
+  await applyOps(q, [{ t: "me", data: { ready: true } }, { t: "put", kind: "drink", id: id(7), day: T, data: { ml: 999 } }], "B");
+  const c = await read("A"); assert.deepEqual([c.title, c.lines, c.next, c.three.map((x) => x.on)], ["Easy 8\u00a0km", ["46 min, from 05:15", "Heart rate 124–146"], "Tomorrow: Strength", [false, false, false]]);
+  assert.match(c.meters[0].v, /^1\.25 of /); assert.match(c.meters[1].v, /^1 420 of /); assert.ok(!/secret|74\.3|sore|999/.test(JSON.stringify(c))); assert.equal(c.until, Date.parse("2027-01-06T22:00:00Z"));
+  await applyOps(q, [{ t: "put", kind: "session", id: id(1), data: { done: T, did: { km: 8.1, mins: 47, hr: 138, act: "g1" } } }, { t: "me", data: { food: { ...PROFILE.food, water: false, aim: "off" } } }], "A"); const after = await read("A"); assert.deepEqual([after.lines, after.meters, after.three[0].on], [["Done, 8.1 km"], [], true]);
+  await applyOps(q, [{ t: "me", data: { paused: T } }], "A"); assert.deepEqual([(await read("A")).title, (await read("A")).three], ["Paused", []]);
+  const s = scriptFor("https://x.test", "k"); assert.ok(s.includes('HOME = "https://x.test", KEY = "k"') && !s.includes("__")); new (Object.getPrototypeOf(async () => {}).constructor)(s);
 });
