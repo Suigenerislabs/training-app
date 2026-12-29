@@ -93,10 +93,10 @@ function text(box, words, font, color, lines) {
 const small = Font.systemFont(13), strong = Font.semiboldSystemFont(13);
 /** Buttons came with Scriptable 1.8. Before that the first page still shows. */
 const can = (box) => typeof box.setAction === "function";
-function button(row, words, id, fill, ink, w, h) {
+function button(row, words, id, fill, ink, w, h, font) {
   const b = row.addStack();
-  b.size = new Size(w, h || 34); b.cornerRadius = 4; b.backgroundColor = fill; b.centerAlignContent();
-  text(b, words, Font.semiboldSystemFont(15), ink);
+  b.size = new Size(w, h); b.cornerRadius = 4; b.backgroundColor = fill; b.centerAlignContent();
+  text(b, words, Font.semiboldSystemFont(font || 15), ink);
   if (can(b)) b.setAction(words, { id });
 }
 function bar(part, w, night) {
@@ -131,7 +131,7 @@ function tabs(w, c, page, look) {
 const amount = (x, kg, n) => (x.weight && kg ? kg + " kg \u00d7 " : "") + n + (x.secs ? " s" : x.weight && kg ? "" : n === 1 ? " rep" : " reps");
 const PARTS = {
   gym(w, c, look) {
-    const g = look.gym, x = g.list[g.i], pale = look.night ? new Color("#ffffff", 0.18) : new Color("#06262b", 0.12), top = w.addStack(), under = x.last ? "Last time " + x.last : x.dose;
+    const g = look.gym, x = g.list[g.i], pale = look.night ? new Color("#ffffff", 0.18) : new Color("#06262b", 0.12), top = w.addStack(), under = x.last ? (wide ? "Last time " : "Last: ") + x.last : x.dose;
     top.centerAlignContent();
     text(top, x.name, Font.heavySystemFont(wide ? 18 : 16), look.ink);
     if (wide) { top.addSpacer(); text(top, x.sets ? "Set " + Math.min(x.done + 1, x.sets) + " of " + x.sets : "", strong, look.ink); }
@@ -139,10 +139,10 @@ const PARTS = {
     w.addSpacer(5);
     const row = w.addStack();
     row.centerAlignContent();
-    if (!wide) return button(row, amount(x, g.kg, g.n), "gym:save", SUN, INK, 126, 32);
+    if (!wide) return button(row, "Save " + amount(x, g.kg, g.n), "gym:save", SUN, INK, 126, 32, 13);
     const step = (id, words, W) => {
       button(row, "\u2212", "gym:" + id + "-", pale, look.ink, 32, 32);
-      const v = row.addStack(); v.size = new Size(W, 32); v.centerAlignContent(); text(v, words, Font.semiboldSystemFont(15), look.ink);
+      const v = row.addStack(); v.size = new Size(W, 32); v.centerAlignContent(); v.addSpacer(); text(v, words, Font.semiboldSystemFont(15), look.ink); v.addSpacer();
       button(row, "+", "gym:" + id + "+", pale, look.ink, 32, 32);
     };
     if (x.weight) { step("kg", g.kg + " kg", 60); row.addSpacer(6); }
@@ -176,7 +176,7 @@ const PARTS = {
     }
   },
   food(w, c, look) {
-    const all = c.meters, per = wide ? 2 : 1, shown = wide ? all : all.slice(0, 2), W = wide ? 146 : 126;
+    const all = c.meters.concat(c.more || []), per = wide ? 2 : 1, shown = wide ? all : all.slice(0, 2), W = wide ? 146 : 126;
     for (let i = 0; i < shown.length; i += per) {
       if (i) w.addSpacer(8);
       const row = w.addStack();
