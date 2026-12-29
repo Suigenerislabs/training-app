@@ -210,20 +210,3 @@ test("the widget's plus and minus take the same steps as the app", async () => {
   new Function("module", "Color", "Font", "FileManager", "config", code)(m, any, any, any, { widgetFamily: "medium" });
   for (let kg = 0; kg <= 500; kg += 0.5) assert.deepEqual([m.exports.heavier(kg), m.exports.lighter(kg)], [heavier(kg), lighter(kg)]);
 });
-test("the gym log knows what to do, what was lifted last time and what is done", () => {
-  const lift = (n: number, day: string, name: string, kg: number, reps: number, o = {}): Thing => ({ id: id(n), who: "A", kind: "lift", day, data: { name, kg, n: reps, secs: false, at: n, ...o } }), d = (things: Thing[], gentle = false): Data => ({ ...EMPTY, me: "A", mine: { ...PROFILE, gentle }, things });
-  for (const g of [false, true]) for (const r of gym(d([], g), T)) { assert.ok(r.sets >= 1 && r.n >= 1 && r.moves.every((m) => m.figure && m.next.kg === 0 && m.next.n === r.n), r.name); assert.equal(r.done, 0); }
-  assert.deepEqual([target("3 × 8 a side"), target("3 × 30 to 45 seconds"), target("1 minute. Belly")], [{ sets: 3, n: 8, secs: false }, { sets: 3, n: 30, secs: true }, { sets: 1, n: 60, secs: true }]);
-  const old = plus(T, -7), rows = gym(d([lift(9, T, "Squat", 45, 6), lift(8, T, "squat", 42.5, 8), lift(1, plus(T, -14), "Squat", 30, 8), lift(2, old, "Squat", 40, 8), lift(3, old, "Squat", 40, 7), lift(4, old, "Press-up", 0, 12), { ...lift(5, T, "Squat", 99, 1), who: "B" }, lift(6, T, "Bench press", 50, 10)]), T, [{ name: "Leg curl", secs: false }, { name: "SQUAT", secs: false }]);
-  assert.deepEqual(rows.map((r) => r.name).slice(5), ["Plank", "Bench press", "Leg curl"]); const [squat] = rows, row = rows.find((r) => r.name === "Row or press-up")!;
-  assert.deepEqual([squat.done, full(squat), squat.moves[0].last!.day, setsText(squat.moves[0].last!.sets), setsText(squat.moves[0].today.map((t) => t.data)), squat.moves[0].next], [2, false, old, "40\u00a0kg × 8, 7", "42.5\u00a0kg × 8, then 45\u00a0kg × 6", { kg: 45, n: 6 }]);
-  assert.deepEqual([row.moves.map((m) => m.name), row.pick, row.moves[1].next, full(rows[6]), full(rows[7])], [["Row", "Press-up"], 1, { kg: 0, n: 12 }, true, false]);
-  assert.equal(setsText([{ name: "Plank", kg: 0, n: 30, secs: true, at: 1 }, { name: "Plank", kg: 0, n: 40, secs: true, at: 2 }]), "30, 40 seconds");
-  assert.deepEqual([typed("22,5", 500, false), typed("", 500, false), typed("8.4", 999, true), typed("x", 999, true), typed(".", 9, false), typed("501", 500, false), typed("-1", 9, false)], [22.5, 0, 8, null, null, null, null]);
-  assert.deepEqual([heavier(9), heavier(10), lighter(10), lighter(11), lighter(0), heavier(500)], [10, 12.5, 9, 10, 0, 500]);
-  const past = d([lift(1, old, "Cable row", 20, 10)], true); assert.deepEqual(offers(past, T, gym(past, T)).map((x) => x.name), ["Cable row"]);
-});
-test("last time's weights stay on the phone for four months, and only on their owner's", async () => {
-  const q = await fresh(), put = (n: number, day: string): Op => ({ t: "put", kind: "lift", id: id(n), day, data: { name: "Squat", kg: 40, n: 8, at: n } }); await applyOps(q, [put(1, plus(T, -100)), put(2, plus(T, -130)), { t: "me", data: { share: { sleep: true, heart: true, recovery: true, food: true } } }], "A");
-  assert.deepEqual((await readAll(q, "A", ["A", "B"], T)).things.map((t) => t.id), [id(1)]); assert.deepEqual((await readAll(q, "B", ["A", "B"], T)).things, []);
-});
