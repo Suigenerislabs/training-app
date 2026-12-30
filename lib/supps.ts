@@ -15,6 +15,11 @@ export function toggle(d: Slice, name: string, day: string, id: string): Op[] {
   const on = taken(d, name, day);
   return on.length ? on.map((t) => ({ t: "put", kind: "supp", id: t.id, gone: true })) : [{ t: "put", kind: "supp", id, day, data: { name } }];
 }
+/** The day's goal: everything on the list. Null for anyone who has no list, so that nobody gets a goal they can't reach. */
+export function goal(d: Slice & { mine: Pick<Data["mine"], "supps"> }, day: string): { done: number; of: number; on: boolean } | null {
+  const of = d.mine.supps.length, done = d.mine.supps.filter((n) => taken(d, n, day).length > 0).length;
+  return of ? { done, of, on: done === of } : null;
+}
 /** The list with one more on it, or null when the name is empty, already there or one too many. */
 export function withOne(list: string[], name: string): string[] | null {
   const n = name.trim().slice(0, 40);

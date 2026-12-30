@@ -13,6 +13,7 @@ import { Btn, colour, num, other, Sheet, Stat, Tick, useC, uuid, toTop } from ".
 import { Icon, ONE, Pass, Scene, Shape, SKIES } from "./draw";
 import { Moves } from "./figure";
 import { Send } from "./send";
+import { SuppGoal } from "./supps";
 
 type S = Extract<Thing, { kind: "session" }>;
 export function start(d: { acts: { who: string; day: string }[]; things: Thing[] }, who: string, today: string) { const mine = d.things.filter(is("session")).filter((t) => t.who === who && t.data.plan); return mine.length ? mine.reduce((a, t) => (t.day < a ? t.day : a), today) : today; }
@@ -53,6 +54,7 @@ export function Today() {
       {quick}
       {me && !paused && <div className="three"><h2>{count === 3 ? "All three." : "Three things. Then the sun is up."}</h2>{items.map((x) => x.key === "feel" ? <div className="item" key={x.key}><Tick on={x.on} /><div><b>{x.title}</b><small>{x.sub}</small><div className="pick" role="group" aria-label="How the run felt">{([["good", "Good"], ["sore", "Sore"], ["stop", "Not right"]] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={feel?.data.run === v} onClick={() => setFeel(v)}>{l}</button>)}</div></div></div>
         : <button type="button" className="item" key={x.key} disabled={x.auto} onClick={() => { if (x.key === "train") { if (s) mark(s, !s.data.done); return; } const t = d.things.filter(is("tick")).find((y) => y.who === d.me && y.day === today && y.data.what === x.key); send([t ? { t: "put", kind: "tick", id: t.id, gone: true } : { t: "put", kind: "tick", id: uuid(), day: today, data: { what: x.key as "care" | "bed" } }]); }}><Tick on={x.on} /><span><b>{x.title}</b><small>{x.sub}</small></span></button>)}<button type="button" className="link" onClick={() => setOpen("care")}>Show me the {p.gentle ? "twelve" : "ten"} minutes</button></div>}
+      {me && <SuppGoal />}
       {me && !paused && <Passes />}
       {me && !paused && <div className="card"><strong>Something not right?</strong><p>Stop and walk home. The plan can wait, and it never asks you to make up a run.</p><Btn kind="quiet" onClick={() => setOpen("wrong")}>Pause my plan</Btn></div>}
     </section>
