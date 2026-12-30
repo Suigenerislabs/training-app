@@ -12,7 +12,7 @@ const session = z.strictObject({
 });
 const plate = { name: text(120), kcal: n(6000), p: n(600), c: n(1000), f: n(600) };
 const kinds = {
-  session, food: z.strictObject({ ...plate, time: time.nullable() }), usual: z.strictObject(plate), drink: z.strictObject({ ml: n(3000), what: z.enum(["water", "coffee"]) }),
+  session, food: z.strictObject({ ...plate, time: time.nullable(), part: n(20, 0.05) }), usual: z.strictObject(plate), drink: z.strictObject({ ml: n(3000), what: z.enum(["water", "coffee"]) }),
   tick: z.strictObject({ what: z.enum(["care", "bed"]) }), weight: z.strictObject({ kg: n(300, 20) }), feel: z.strictObject({ legs: z.number().int().min(1).max(3).nullable(), run: z.enum(["good", "sore", "stop"]).nullable() }),
   lift: z.strictObject({ name: text(60), kg: n(500), n: z.number().int().min(0).max(999), secs: z.boolean(), at: z.number().int().min(0).max(1e14) }),
 };
