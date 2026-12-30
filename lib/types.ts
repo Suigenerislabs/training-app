@@ -15,14 +15,16 @@ export type Weight = { kg: number };
 export type Feel = { legs: number | null; run: "good" | "sore" | "stop" | null };
 /** One set at the gym, each its own record so that two places logging at once never overwrite each other. `n` counts reps, or seconds when `secs`. `at` is when, for the order. */
 export type Lift = { name: string; kg: number; n: number; secs: boolean; at: number };
-export type KindMap = { session: Session; food: Food; usual: Usual; drink: Drink; tick: Tick; weight: Weight; feel: Feel; lift: Lift };
+/** A supplement taken that day. Only its owner sees it. */
+export type Supp = { name: string };
+export type KindMap = { session: Session; food: Food; usual: Usual; drink: Drink; tick: Tick; weight: Weight; feel: Feel; lift: Lift; supp: Supp };
 export type Kind = keyof KindMap;
 export type Thing<K extends Kind = Kind> = { [P in K]: { id: string; who: string; kind: P; day: string; data: KindMap[P] } }[K];
 
 export const BLANK: KindMap = {
   session: { kind: "other", km: 0, mins: 0, time: null, name: null, reps: null, goalKm: 0, strides: 0, plan: false, why: null, done: null, skip: false, felt: null, did: null },
   food: { name: "", kcal: 0, p: 0, c: 0, f: 0, time: null }, usual: { name: "", kcal: 0, p: 0, c: 0, f: 0 },
-  drink: { ml: 0, what: "water" }, tick: { what: "care" }, weight: { kg: 0 }, feel: { legs: null, run: null }, lift: { name: "", kg: 0, n: 0, secs: false, at: 0 },
+  drink: { ml: 0, what: "water" }, tick: { what: "care" }, weight: { kg: 0 }, feel: { legs: null, run: null }, lift: { name: "", kg: 0, n: 0, secs: false, at: 0 }, supp: { name: "" },
 };
 
 export type DayKind = "Run" | "Long run" | "Strength" | "Ride" | "Swim" | "Golf or padel" | "Off";
@@ -35,6 +37,7 @@ export type Profile = {
   gentle: boolean; injury: string; stop: string; away: { from: string; to: string }[]; paused: string | null;
   kit: { gym: boolean; dumbbells: boolean; floor: boolean }; share: Share;
   food: { aim: "fuel" | "lose" | "record" | "quiet" | "off"; nursing: boolean; note: string; water: boolean; protein: boolean; carbs: boolean; coffee: boolean; weight: boolean };
+  supps: string[];                                          // the ones to tick each day
   body: { kg: number | null; cm: number | null; born: number | null; sex: "f" | "m" | null; maxHr: number | null; restHr: number | null; lthr: number | null };
   base: { weekly: number; best: number; longest: number; runs: number; race: { km: number; mins: number; day: string; name: string } | null };
 };
@@ -44,6 +47,7 @@ export const PROFILE: Profile = {
   when: "before", home: false, gentle: false, injury: "", stop: "", away: [], paused: null,
   kit: { gym: false, dumbbells: false, floor: true }, share: { sleep: false, heart: false, recovery: false, food: false },
   food: { aim: "fuel", nursing: false, note: "", water: true, protein: true, carbs: true, coffee: false, weight: false },
+  supps: [],
   body: { kg: null, cm: null, born: null, sex: null, maxHr: null, restHr: null, lthr: null },
   base: { weekly: 0, best: 0, longest: 0, runs: 0, race: null },
 };

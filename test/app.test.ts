@@ -15,6 +15,7 @@ import { keyFor, nameOf, people } from "../lib/people.ts";
 import { freeDays, review } from "../lib/review.ts";
 import { cents, most } from "../lib/cost.ts";
 import { applyOps, hold, mayAsk, readAll, settle, spent, type Query } from "../lib/store.ts";
+import { beside, ENOUGH, taken, toggle, withOne } from "../lib/supps.ts";
 import { syncOne } from "../lib/sync.ts";
 import { applyOp, BLANK, EMPTY, PROFILE, type Activity, type Data, type Morning, type Op, type Session, type Thing } from "../lib/types.ts";
 import { add, change, loggedFrom, total } from "../lib/usual.ts";
@@ -40,13 +41,14 @@ const OPS: Op[] = [
   { t: "put", kind: "weight", id: id(10), day: T, data: { kg: 70 } }, { t: "put", kind: "weight", id: id(10), gone: true }, { t: "put", kind: "weight", id: id(10), day: T, data: { kg: 71 } },
   { t: "put", kind: "usual", id: id(11), day: T, data: { name: "Cereal", kcal: 200, p: 5 } }, { t: "put", kind: "usual", id: id(11), data: { name: "Cereal, milk", kcal: 320 } }, { t: "put", kind: "usual", id: id(12), data: { kcal: 1 } },
   { t: "put", kind: "lift", id: id(13), day: T, data: { name: "Squat", kg: 40, n: 8, at: 1 } }, { t: "put", kind: "lift", id: id(13), data: { kg: 42.5 } }, { t: "put", kind: "lift", id: id(14), day: T, data: { name: "Squat", n: 8 } }, { t: "put", kind: "lift", id: id(14), gone: true },
+  { t: "me", data: { supps: ["Magnesium"] } }, { t: "put", kind: "supp", id: id(15), day: T, data: { name: "Magnesium" } }, { t: "put", kind: "supp", id: id(16), day: T, data: { name: "Omega 3" } }, { t: "put", kind: "supp", id: id(16), gone: true },
 ];
 const tidy = (d: Pick<Data, "things" | "mine">) => ({ mine: d.mine, things: [...d.things].sort((a, b) => a.id.localeCompare(b.id)) });
 test("the phone predicts the server, and sending twice changes nothing", async () => {
   assert.ok(readOps({ v: "1", ops: OPS })); const q = await fresh();
   await applyOps(q, OPS, "A"); const one = tidy(await readAll(q, "A", ["A", "B"], T));
   assert.deepEqual(tidy(OPS.reduce<Data>((d, o) => applyOp(d, o), { ...EMPTY, me: "A" })), one);
-  assert.deepEqual(one.things.map((t) => t.id), [1, 3, 4, 7, 8, 9, 10, 11, 13].map(id)); assert.equal((one.things[0].data as Session).time, null);
+  assert.deepEqual(one.things.map((t) => t.id), [1, 3, 4, 7, 8, 9, 10, 11, 13, 15].map(id)); assert.equal((one.things[0].data as Session).time, null);
 });
 test("one person's changes never touch the other's, apart from a start time", async () => {
   const q = await fresh(); await applyOps(q, OPS, "A"); const before = tidy(await readAll(q, "A", ["A", "B"], T));
@@ -60,12 +62,26 @@ test("the other person sees training, and only the switches that are on", async 
   await q("insert into mornings values ('A', $1, $2)", [T, JSON.stringify({ sleep: 400, score: 80, bed: "21:30", hrv: 50, hrvOk: true, rest: 48, battery: 70 })]);
   await applyOps(q, [{ t: "me", data: { injury: "secret", stop: "secret", body: { ...PROFILE.body, kg: 70 }, share: PROFILE.share } }], "A");
   let b = await readAll(q, "B", ["A", "B"], T); const text = () => JSON.stringify({ ...b, mine: 0 });
-  assert.deepEqual([...new Set(b.things.map((t) => t.kind))], ["session"]); assert.equal(b.mornings.length, 0); assert.equal(b.acts[0].hr, null); assert.ok(!/secret|"kg"|sore|gentle/.test(text())); assert.equal((b.things.find((t) => t.id === id(1))!.data as Session).felt, null);
+  assert.deepEqual([...new Set(b.things.map((t) => t.kind))], ["session"]); assert.equal(b.mornings.length, 0); assert.equal(b.acts[0].hr, null); assert.ok(!/secret|"kg"|sore|gentle|supp|Magnesium/.test(text())); assert.equal((b.things.find((t) => t.id === id(1))!.data as Session).felt, null);
   await applyOps(q, [{ t: "me", data: { share: { sleep: true, heart: false, recovery: false, food: true } } }], "A"); b = await readAll(q, "B", ["A", "B"], T);
-  assert.equal(b.mornings[0].sleep, 400); assert.equal(b.mornings[0].rest, null); assert.equal(b.mornings[0].hrv, null); assert.ok(b.things.some((t) => t.kind === "food")); assert.ok(!b.things.some((t) => t.kind === "feel" || t.kind === "usual" || t.kind === "lift")); assert.ok(!/secret|sore/.test(text()));
+  assert.equal(b.mornings[0].sleep, 400); assert.equal(b.mornings[0].rest, null); assert.equal(b.mornings[0].hrv, null); assert.ok(b.things.some((t) => t.kind === "food")); assert.ok(!b.things.some((t) => t.kind === "feel" || t.kind === "usual" || t.kind === "lift")); assert.ok(!/secret|sore|supp|Magnesium/.test(text()));
+});
+test("a supplement is a tick a day, once whichever phone sends it", () => {
+  const d: Data = { ...EMPTY, me: "A" }, put = (n: number, name: string, who = "A"): Thing => ({ id: id(n), who, kind: "supp", day: T, data: { name } }), on = toggle(d, "Zinc", T, id(1)).reduce<Data>((x, o) => applyOp(x, o), d);
+  assert.equal(taken(on, "zinc", T).length, 1); assert.equal(taken(on, "Zinc", plus(T, 1)).length, 0);
+  const twice = { ...d, things: [put(1, "Zinc"), put(2, "Zinc"), put(3, "Iron"), put(4, "Zinc", "B")] }; assert.deepEqual(toggle(twice, "Zinc", T, id(9)).reduce<Data>((x, o) => applyOp(x, o), twice).things.map((t) => t.id), [id(3), id(4)]);
+  assert.deepEqual(withOne(["Zinc"], " Iron "), ["Zinc", "Iron"]); for (const [l, n] of [[["Zinc"], "zinc "], [[], " "], [Array(8).fill("x"), "Iron"]] as const) assert.equal(withOne([...l], n), null);
+});
+test("supplements and sleep: the night after counts, and little is said from little", () => {
+  const n = 40, from = plus(T, -n), took = (i: number) => i % 2 === 0, night = (i: number, sleep: number | null, who = "A"): Morning => ({ who, day: plus(from, i + 1), sleep, score: null, bed: null, hrv: null, hrvOk: null, rest: 50, battery: null });
+  const make = (sleep: (i: number) => number | null, days = n): Data => ({ ...EMPTY, me: "A", things: Array.from({ length: days }, (_, i) => i).filter(took).map((i): Thing => ({ id: id(i + 1), who: "A", kind: "supp", day: plus(from, i), data: { name: "Magnesium" } })), mornings: [night(-5, 100), night(0, 100, "B"), ...Array.from({ length: days }, (_, i) => night(i, sleep(i)))] });
+  const far = beside(make((i) => (took(i) ? 460 : 400) + (i % 5)), "Magnesium", T); assert.deepEqual([far.yes, far.no], [20, 20]); assert.deepEqual(far.sides, [{ key: "sleep", yes: 462, no: 402, apart: true }, { key: "rest", yes: 50, no: 50, apart: false }]);
+  assert.equal(beside(make((i) => 420 + ((i * 37) % 90) + (took(i) ? 8 : 0)), "Magnesium", T).sides[0].apart, false);
+  const few = beside(make(() => 420, 2 * ENOUGH - 2), "Magnesium", T); assert.deepEqual([few.yes, few.no, few.sides], [ENOUGH - 1, ENOUGH - 1, []]);
+  assert.equal(beside(make((i) => (i < 30 ? null : 420)), "Magnesium", T).sides.some((s) => s.key === "sleep"), false); assert.deepEqual(beside(make(() => 420), "Zinc", T), { yes: 0, no: 0, sides: [] });
 });
 test("bad changes are refused", () => {
-  for (const o of [{}, { t: "put", kind: "x", id: id(1) }, { t: "put", kind: "food", id: "1" }, { t: "put", kind: "food", id: id(1), day: "2027-02-30" }, { t: "put", kind: "food", id: id(1), data: { kcal: -1 } }, { t: "put", kind: "drink", id: id(1), data: { kcal: 1 } }, { t: "put", kind: "food", id: id(1), who: "B" }, { t: "time", id: id(1), time: "25:00" }, { t: "put", kind: "lift", id: id(1), data: { n: 1.5 } }, { t: "put", kind: "lift", id: id(1), data: { kg: 501 } }, { t: "me", data: { week: [] } }, { t: "me", data: { who: "B" } }]) assert.equal(readOps({ v: null, ops: [o] }), null, JSON.stringify(o));
+  for (const o of [{}, { t: "put", kind: "x", id: id(1) }, { t: "put", kind: "food", id: "1" }, { t: "put", kind: "food", id: id(1), day: "2027-02-30" }, { t: "put", kind: "food", id: id(1), data: { kcal: -1 } }, { t: "put", kind: "drink", id: id(1), data: { kcal: 1 } }, { t: "put", kind: "food", id: id(1), who: "B" }, { t: "time", id: id(1), time: "25:00" }, { t: "put", kind: "lift", id: id(1), data: { n: 1.5 } }, { t: "put", kind: "lift", id: id(1), data: { kg: 501 } }, { t: "me", data: { week: [] } }, { t: "me", data: { supps: Array(9).fill("x") } }, { t: "put", kind: "supp", id: id(1), data: { kcal: 1 } }, { t: "me", data: { who: "B" } }]) assert.equal(readOps({ v: null, ops: [o] }), null, JSON.stringify(o));
 });
 test("only the two addresses get in", () => {
   const s = "Ann=ann@x.com, Ben = Ben@X.com,Cat=cat@x.com"; assert.deepEqual(people(s), ["Ann", "Ben"]); assert.equal(nameOf("BEN@x.com", s), "Ben");

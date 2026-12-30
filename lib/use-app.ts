@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { applyOp, EMPTY, type Data, type Op, type State } from "./types";
+import { applyOp, EMPTY, PROFILE, type Data, type Op, type State } from "./types";
 
 const KEY = "training-1";
 export type Problem = "offline" | "trouble" | "refused" | null;
@@ -12,7 +12,8 @@ export function useApp() {
 
   const show = useCallback(() => {
     const { state, queue } = mem.current;
-    setWaiting(queue.length); setData(state && queue.reduce<Data>((d, o) => applyOp(d, o), { ...EMPTY, ...state }));
+    // What this phone kept may be older than the app, so anything new in a profile starts at its default.
+    setWaiting(queue.length); setData(state && queue.reduce<Data>((d, o) => applyOp(d, o), { ...EMPTY, ...state, mine: { ...PROFILE, ...state.mine } }));
     try { localStorage.setItem(KEY, JSON.stringify(mem.current)); } catch {}
   }, []);
   const sync = useCallback(async () => {
