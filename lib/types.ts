@@ -7,7 +7,7 @@ export type Session = {
   reps: Reps | null; goalKm: number; strides: number;       // goalKm: kilometres at race effort inside a long run
   plan: boolean; why: string | null; done: string | null; skip: boolean; felt: number | null; did: Did | null;
 };
-export type Food = { name: string; kcal: number; p: number; c: number; f: number; time: string | null };
+export type Food = { name: string; kcal: number; p: number; c: number; f: number; time: string | null; part: number };   // the numbers are what was eaten; part is how many portions that was
 export type Usual = { name: string; kcal: number; p: number; c: number; f: number };
 export type Drink = { ml: number; what: "water" | "coffee" };
 export type Tick = { what: "care" | "bed" };
@@ -23,7 +23,7 @@ export type Thing<K extends Kind = Kind> = { [P in K]: { id: string; who: string
 
 export const BLANK: KindMap = {
   session: { kind: "other", km: 0, mins: 0, time: null, name: null, reps: null, goalKm: 0, strides: 0, plan: false, why: null, done: null, skip: false, felt: null, did: null },
-  food: { name: "", kcal: 0, p: 0, c: 0, f: 0, time: null }, usual: { name: "", kcal: 0, p: 0, c: 0, f: 0 },
+  food: { name: "", kcal: 0, p: 0, c: 0, f: 0, time: null, part: 1 }, usual: { name: "", kcal: 0, p: 0, c: 0, f: 0 },
   drink: { ml: 0, what: "water" }, tick: { what: "care" }, weight: { kg: 0 }, feel: { legs: null, run: null }, lift: { name: "", kg: 0, n: 0, secs: false, at: 0 }, supp: { name: "" },
 };
 
