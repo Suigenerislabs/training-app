@@ -16,7 +16,7 @@ export async function who(): Promise<Who | null> {
   seen.set(userId, { who: me, until: Date.now() + (me.name ? 300_000 : 10_000) });
   return me;
 }
-export const answer = (status: number, body: object = {}) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+export const answer = (status: number, body: object = {}) => Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Build": process.env.BUILD ?? "" } });
 /** Only this app's own pages may change anything. */
 export const own = (req: Request) => { const s = req.headers.get("sec-fetch-site"); return (!s || s === "same-origin") && !!req.headers.get("content-type")?.startsWith("application/json"); };
 /** The start of every API route: one of the two people, or an answer that says no. */

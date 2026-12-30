@@ -4,19 +4,19 @@ import { DAYS, plus, short, weekday } from "@/lib/days";
 import { long } from "@/lib/paces";
 import { beside, COMMON, ENOUGH, MOST, taken, toggle, withOne, type Measure } from "@/lib/supps";
 import { Btn, colour, Sheet, Tick, Top, useC, uuid } from "./bits";
-import { INK, LINE, MUTE } from "./draw";
+import { INK, LINE, MUTE, SuppPic } from "./draw";
 
 /** One tap for each supplement, on the day shown in the log. */
 export function Supps({ day }: { day: string }) {
   const { d, send, go } = useC(), list = d.mine.supps, [edit, setEdit] = useState(false);
   return <section><div className="split"><h2>Supplements</h2>{list.length > 0 && <button type="button" className="link" onClick={() => setEdit(true)}>Change</button>}</div>
-    {list.length ? <><div>{list.map((n) => { const on = taken(d, n, day).length > 0; return <button type="button" className="line" key={n} aria-pressed={on} onClick={() => send(toggle(d, n, day, uuid()))}><span>{n}</span><Tick on={on} /></button>; })}</div><Btn kind="soft" onClick={() => go("sleep")}>See them next to your sleep</Btn></>
+    {list.length ? <><div className={`supps ${list.length === 3 || list.length > 4 ? "by3" : ""}`}>{list.map((n) => { const on = taken(d, n, day).length > 0; return <button type="button" key={n} aria-pressed={on} onClick={() => send(toggle(d, n, day, uuid()))}><SuppPic name={n} /><b>{n}</b>{on && <Tick on />}</button>; })}</div><Btn kind="soft" onClick={() => go("sleep")}>See them next to your sleep</Btn></>
       : <><p>Magnesium, omega 3, electrolytes, creatine. One tap a day, and nothing to count.</p><Btn kind="soft" onClick={() => setEdit(true)}>Choose yours</Btn></>}
     {edit && <Choose close={() => setEdit(false)} />}</section>;
 }
 function Choose({ close }: { close: () => void }) {
   const { d, send } = useC(), list = d.mine.supps, [text, setText] = useState(""), more = withOne(list, text), left = COMMON.flatMap((n) => (withOne(list, n) ? [n] : [])), set = (supps: string[]) => send([{ t: "me", data: { supps } }]);
-  return <Sheet label="Your supplements" close={close}><h2>Which do you take?</h2>
+  return <Sheet label="Your supplements" close={close}><h2>Which do you take?</h2><p>Add them once. Then tap each one in the log on the days you take it.</p>
     <div>{list.map((n) => <div className="line" key={n}><span>{n}</span><button type="button" className="link" aria-label={`Take ${n} off the list`} onClick={() => set(list.filter((x) => x !== n))}>Take off</button></div>)}{left.map((n) => <button type="button" className="line" key={n} onClick={() => set([...list, n])}><span>{n}</span><strong>Add</strong></button>)}</div>
     {list.length < MOST && <><label className="text" htmlFor="sn"><span>Something else</span><input id="sn" maxLength={40} value={text} onChange={(e) => setText(e.target.value)} /></label><Btn kind="soft" disabled={!more} onClick={() => { if (more) set(more); setText(""); }}>Add it</Btn></>}
     <p>Taking one off the list keeps the days you ticked.</p><Btn onClick={close}>Done</Btn></Sheet>;
