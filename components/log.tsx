@@ -8,6 +8,7 @@ import { is, type Op, type Thing, type Usual } from "@/lib/types";
 import { add, change, correct, frac, inPortions, loggedFrom, portions, rename, resize, scale, single, total, type Item, type Nums } from "@/lib/usual";
 import { Btn, num, Pick, Sheet, still, Switch, toTop, useC, uuid } from "./bits";
 import { Bottle, Icon } from "./draw";
+import { Supps } from "./supps";
 import { litres, useFood } from "./today";
 import { Add } from "./week";
 
@@ -60,6 +61,7 @@ export function Log() {
       <input ref={code} type="file" accept="image/*" capture="environment" hidden onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; setBusy("Reading the barcode"); const c = await readCode(file).catch(() => null); setBusy(""); if (c) await product(c); else setOpen("code"); }} />
       {f.eaten.length > 0 && <div>{f.eaten.map((t) => <button type="button" className="line" key={t.id} onClick={() => setOne(t.id)}><span>{t.data.name}{(t.data.time || portions(t) !== 1) && <small>{[t.data.time, portions(t) !== 1 && inPortions(portions(t))].filter(Boolean).join(", ")}</small>}</span>{!quiet && <b>{num(t.data.kcal)}</b>}</button>)}</div>}</section>}
     {eats && <section><h2>Your usuals, one tap</h2>{usual.length ? <div>{usual.map((u) => <div className="usual" key={u.id}><button type="button" className="line" onClick={(e) => still(e.currentTarget, () => put(u.data))}><span>{u.data.name}</span>{!quiet && <small>{num(u.data.kcal)}</small>}<i className="add">{Icon.plus}</i></button><button type="button" className="edit" aria-label={`Change ${u.data.name}`} onClick={() => setEdit(u.id)}>{Icon.pen}</button></div>)}</div> : <p>Save a meal as a usual and it shows here. Usuals work with no signal and never use AI.</p>}</section>}
+    <Supps day={day} />
     <section><h2>And the rest</h2><div>{night?.sleep && <div className="line"><span>Slept, from your watch</span><b>{long(night.sleep)}</b></div>}
       <div className="line"><span>Legs</span><Pick label="Legs" of={[[1, "Heavy"], [2, "Fine"], [3, "Fresh"]]} value={feel?.data.legs ?? null} set={(legs) => send([{ t: "put", kind: "feel", id: feel?.id ?? uuid(), day, data: { legs } }])} /></div>
       {p.food.coffee && <div className="line"><span>Coffee</span><span className="step"><button type="button" aria-label="Less coffee" onClick={() => undo("coffee")}>−</button><b>{f.coffee}</b><button type="button" aria-label="More coffee" onClick={() => drink(200, "coffee")}>+</button></span></div>}
