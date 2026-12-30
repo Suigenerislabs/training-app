@@ -9,7 +9,7 @@ import { beats, detail, hms, isRun, long, parts, paces, title, zoneOf } from "@/
 import { freeDays, scaled } from "@/lib/review";
 import { headline, note, WORK } from "@/lib/words";
 import { BLANK, is, type Op, type Session, type Thing } from "@/lib/types";
-import { Btn, colour, num, other, Sheet, Stat, Tick, useC, uuid } from "./bits";
+import { Btn, colour, num, other, Sheet, Stat, Tick, useC, uuid, toTop } from "./bits";
 import { Icon, ONE, Pass, Scene, Shape, SKIES } from "./draw";
 import { Moves } from "./figure";
 import { Send } from "./send";
@@ -56,7 +56,7 @@ export function Today() {
       {me && !paused && <Passes />}
       {me && !paused && <div className="card"><strong>Something not right?</strong><p>Stop and walk home. The plan can wait, and it never asks you to make up a run.</p><Btn kind="quiet" onClick={() => setOpen("wrong")}>Pause my plan</Btn></div>}
     </section>
-    {you && me && (() => { const t = plannedOn(d.things, you, today)[0], k = colour(d, you); return <button type="button" className="mate" onClick={() => { setWho(you); scrollTo(0, 0); }}><i style={{ background: k }} /><span><b>{you}</b>: {d.theirs?.paused ? "resting for now" : t ? `${title(t.data)}${t.data.done ? ", done" : ""}` : d.theirs?.ready ? "rest day" : "still to set up"}<small>{t && !t.data.done && t.data.time ? `From ${t.data.time}` : t?.data.did ? `${t.data.did.km || ""}${t.data.did.km ? " km" : long(t.data.did.mins)}` : "Tap to look"}</small></span>{t && <Shape s={t.data} c={k} h={32} />}</button>; })()}
+    {you && me && (() => { const t = plannedOn(d.things, you, today)[0], k = colour(d, you); return <button type="button" className="mate" onClick={() => { setWho(you); toTop(); }}><i style={{ background: k }} /><span><b>{you}</b>: {d.theirs?.paused ? "resting for now" : t ? `${title(t.data)}${t.data.done ? ", done" : ""}` : d.theirs?.ready ? "rest day" : "still to set up"}<small>{t && !t.data.done && t.data.time ? `From ${t.data.time}` : t?.data.did ? `${t.data.did.km || ""}${t.data.did.km ? " km" : long(t.data.did.mins)}` : "Tap to look"}</small></span>{t && <Shape s={t.data} c={k} h={32} />}</button>; })()}
     {open === "move" && s && <Move s={s} close={() => setOpen("")} />}
     {open === "not" && s && <Sheet label="Not today" close={() => setOpen("")}><h2>That’s fine.</h2><p className="ink">You don’t need to make it up. The plan carries on tomorrow.</p><Btn onClick={() => { send([{ t: "put", kind: "session", id: s.id, data: { skip: true } }]); setOpen(""); say("Left out.", [{ t: "put", kind: "session", id: s.id, data: { skip: false } }]); }}>Leave it out</Btn>{s.data.km > 0 && <Btn kind="quiet" onClick={() => { send([{ t: "put", kind: "session", id: s.id, data: { ...scaled(s.data, 0.5), kind: "easy", reps: null, goalKm: 0, strides: 0 } }]); setOpen(""); say("Half of it, easy."); }}>Do half, easy</Btn>}</Sheet>}
     {open === "wrong" && <Wrong close={() => setOpen("")} />}

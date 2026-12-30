@@ -1,12 +1,12 @@
 "use client";
-import { useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { now } from "@/lib/clock";
 import { DAYS, gap, plus, short, weekday } from "@/lib/days";
 import { goodCode } from "@/lib/food";
 import { long } from "@/lib/paces";
 import { is, type Op, type Thing, type Usual } from "@/lib/types";
 import { add, change, correct, frac, inPortions, loggedFrom, portions, rename, resize, scale, single, total, type Item, type Nums } from "@/lib/usual";
-import { Btn, num, Pick, Sheet, Switch, useC, uuid } from "./bits";
+import { Btn, num, Pick, Sheet, still, Switch, toTop, useC, uuid } from "./bits";
 import { Bottle, Icon } from "./draw";
 import { Supps } from "./supps";
 import { litres, useFood } from "./today";
@@ -43,22 +43,24 @@ export function Log() {
   const undo = (what: "water" | "coffee") => { const t = drinks.filter((x) => x.data.what === what).at(-1); if (t) send([{ t: "put", kind: "drink", id: t.id, gone: true }]); };
   async function ask(body: { image: string } | { text: string }, shown: string | null) {
     setOops(""); setBusy(shown ? "Reading your plate" : "Working it out");
-    const got = await estimate(body); if (typeof got === "string") setOops(got); else { setRead({ ...got, photo: shown }); scrollTo(0, 0); }
+    const got = await estimate(body); if (typeof got === "string") setOops(got); else setRead({ ...got, photo: shown });
     setBusy("");
   }
   async function product(c: string) { setBusy("Looking it up"); setOops(""); try { const res = await fetch(`/api/code?c=${c}`); if (res.ok) setPacket(await res.json()); else setOops(res.status === 404 ? "That product isn’t in the free food list. Take a photo of the label instead." : "The food list didn’t answer. Try a photo instead."); } catch { setOops(WHY[0]); } setBusy(""); }
+  // An estimate opens from its top, and closing it lands on the food list, where the meal now is.
+  const seen = useRef(false), food = useRef<HTMLElement>(null), reading = !!read;
+  useLayoutEffect(() => { if (reading) toTop(); else if (seen.current) food.current?.scrollIntoView(); seen.current = reading; }, [reading]);
   if (read) return <Meal r={read} quiet={quiet} ai={d.ai} close={() => setRead(null)} log={(x, keep) => { put(x, keep); setRead(null); }} />;
   const Macro = ({ n, v, g }: { n: string; v: number; g: number | null }) => <div><span>{n}</span><span><b>{Math.round(v)}</b>{g ? ` of ${g} g` : " g"}</span><span className="bar"><i style={{ width: `${g ? Math.min(100, (v / g) * 100) : 0}%` }} /></span></div>;
-  return <main className="log"><section><div className="flip"><button type="button" aria-label="Day before" onClick={() => setBack(Math.min(30, back + 1))}>{Icon.back}</button><span>{back === 0 ? "Today" : back === 1 ? "Yesterday" : `${DAYS[weekday(day)]} ${short(day)}`}</span><button type="button" aria-label="Day after" disabled={!back} onClick={() => setBack(Math.max(0, back - 1))}>{Icon.next}</button></div><h1>Tap it and get on with your day.</h1></section>
+  return <main className="log day-log"><section><div className="flip"><button type="button" aria-label="Day before" onClick={() => setBack(Math.min(30, back + 1))}>{Icon.back}</button><span>{back === 0 ? "Today" : back === 1 ? "Yesterday" : `${DAYS[weekday(day)]} ${short(day)}`}</span><button type="button" aria-label="Day after" disabled={!back} onClick={() => setBack(Math.max(0, back - 1))}>{Icon.next}</button></div><h1>Tap it and get on with your day.</h1></section>
     {p.food.water && <section className="wet"><Bottle part={f.drunk / f.t.water} /><div><span className="big xl">{litres(f.drunk)} l</span><span>of {litres(f.t.water)} l{f.t.extra ? `, ${litres(f.t.extra)} more than a rest day` : ""}</span><div className="pair"><Btn kind="ink" onClick={() => drink(250)}>+ Glass</Btn><Btn kind="ink" onClick={() => drink(500)}>+ Bottle</Btn></div>{f.drunk > 0 && <button type="button" className="link" onClick={() => undo("water")}>Take one off</button>}</div></section>}
-    {eats && <section><div className="split"><h2>Food</h2>{!quiet && f.t.kcal && <span><b>{num(Math.max(0, f.t.kcal - f.kcal))}</b> to go</span>}</div>
+    {eats && <section ref={food}><div className="split"><h2>Food</h2>{!quiet && f.t.kcal && <span><b>{num(Math.max(0, f.t.kcal - f.kcal))}</b> to go</span>}</div>
       {!quiet && <><div className="eaten"><span className="big xl">{num(f.kcal)}</span><p>{f.t.kcal ? `of ${num(f.t.kcal)}${f.t.train ? `, with ${num(f.t.train)} for training` : ""}` : "Add your weight, height and age for a target."}{f.t.easing ? ". A little under, to lose slowly" : ""}</p></div><span className="bar fat"><i style={{ width: `${Math.min(100, (f.kcal / (f.t.kcal ?? 2200)) * 100)}%` }} /></span>{(p.food.protein || p.food.carbs) && <div className="macros">{p.food.protein && <Macro n="Protein" v={f.p} g={f.t.p} />}{p.food.carbs && <Macro n="Carbs" v={f.c} g={f.t.c} />}{p.food.protein && p.food.carbs && <Macro n="Fat" v={f.f} g={f.t.f} />}</div>}{!f.t.kcal && <button type="button" className="link" onClick={() => go("me/4")}>Set up targets</button>}</>}
       <div className="tools"><button type="button" className="main" disabled={!!busy} onClick={() => photo.current?.click()}>{Icon.camera}Photo</button><button type="button" disabled={!!busy} onClick={() => code.current?.click()}>{Icon.barcode}Barcode</button><button type="button" disabled={!!busy} onClick={() => setOpen("type")}>{Icon.pen}Type it</button></div>
       <input ref={photo} type="file" accept="image/*" hidden onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; try { const s = await shrink(file); await ask({ image: s.split(",")[1] }, s); } catch { setBusy(""); setOops("That picture wouldn’t open. Try another."); } }} />
       <input ref={code} type="file" accept="image/*" capture="environment" hidden onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; setBusy("Reading the barcode"); const c = await readCode(file).catch(() => null); setBusy(""); if (c) await product(c); else setOpen("code"); }} />
-      {busy && <p className="busy" role="status">{busy}</p>}{oops && <p className="warn" role="alert">{oops}</p>}
       {f.eaten.length > 0 && <div>{f.eaten.map((t) => <button type="button" className="line" key={t.id} onClick={() => setOne(t.id)}><span>{t.data.name}{(t.data.time || portions(t) !== 1) && <small>{[t.data.time, portions(t) !== 1 && inPortions(portions(t))].filter(Boolean).join(", ")}</small>}</span>{!quiet && <b>{num(t.data.kcal)}</b>}</button>)}</div>}</section>}
-    {eats && <section><h2>Your usuals, one tap</h2>{usual.length ? <div>{usual.map((u) => <div className="usual" key={u.id}><button type="button" className="line" onClick={() => put(u.data)}><span>{u.data.name}</span>{!quiet && <small>{num(u.data.kcal)}</small>}<i className="add">{Icon.plus}</i></button><button type="button" className="edit" aria-label={`Change ${u.data.name}`} onClick={() => setEdit(u.id)}>{Icon.pen}</button></div>)}</div> : <p>Save a meal as a usual and it shows here. Usuals work with no signal and never use AI.</p>}</section>}
+    {eats && <section><h2>Your usuals, one tap</h2>{usual.length ? <div>{usual.map((u) => <div className="usual" key={u.id}><button type="button" className="line" onClick={(e) => still(e.currentTarget, () => put(u.data))}><span>{u.data.name}</span>{!quiet && <small>{num(u.data.kcal)}</small>}<i className="add">{Icon.plus}</i></button><button type="button" className="edit" aria-label={`Change ${u.data.name}`} onClick={() => setEdit(u.id)}>{Icon.pen}</button></div>)}</div> : <p>Save a meal as a usual and it shows here. Usuals work with no signal and never use AI.</p>}</section>}
     <Supps day={day} />
     <section><h2>And the rest</h2><div>{night?.sleep && <div className="line"><span>Slept, from your watch</span><b>{long(night.sleep)}</b></div>}
       <div className="line"><span>Legs</span><Pick label="Legs" of={[[1, "Heavy"], [2, "Fine"], [3, "Fresh"]]} value={feel?.data.legs ?? null} set={(legs) => send([{ t: "put", kind: "feel", id: feel?.id ?? uuid(), day, data: { legs } }])} /></div>
@@ -72,6 +74,7 @@ export function Log() {
     {packet && <Packet x={packet} quiet={quiet} close={() => setPacket(null)} log={(x, keep) => { put(x, keep); setPacket(null); }} />}
     {item && <Eaten key={item.id} t={item} usual={usual.find((u) => u.data.name === item.data.name)} quiet={quiet} ai={d.ai} close={() => setOne(null)} edit={(id) => { setOne(null); setEdit(id); }} />}
     {fix && <Fix key={fix.id} u={fix} logged={loggedFrom(fix, d.things, day)} when={back === 0 ? "today" : back === 1 ? "yesterday" : `on ${short(day)}`} quiet={quiet} ai={d.ai} close={() => setEdit(null)} log={(part) => { put(fix.data, false, part); setEdit(null); }} />}
+    {(busy || oops) && <div className="news">{busy ? <p className="busy" role="status">{busy}</p> : <><p role="alert">{oops}</p><button type="button" onClick={() => setOops("")}>OK</button></>}</div>}
   </main>;
 }
 /** The estimate, to nudge before it counts. */
