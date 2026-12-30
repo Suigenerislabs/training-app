@@ -116,7 +116,8 @@ function meter(box, m, w, look) {
 function tabs(w, c, page, look) {
   const names = Object.keys(PAGES).filter((p) => p === "today" || (p === "gym" ? (c.gym || []).length : (c.meters || []).length)), row = w.addStack();
   row.centerAlignContent();
-  if (names.length < 2 || !can(row)) return void text(row, PAGES[page], strong, look.ink);
+  if (!can(row)) return void text(row, wide ? "For buttons, update Scriptable" : "Update Scriptable", strong, look.ink);
+  if (names.length < 2) return void text(row, PAGES[page], strong, look.ink);
   for (const p of wide ? names : [page]) {
     const t = row.addStack(), on = p === page;
     t.size = new Size(wide ? 58 : 76, 26); t.cornerRadius = 4; t.centerAlignContent();
@@ -153,7 +154,7 @@ const PARTS = {
     w.addSpacer(12);
     g.list.slice(0, 7).forEach((y, i) => {
       const line = w.addStack();
-      line.size = new Size(306, 24); line.centerAlignContent(); line.setAction(y.name, { id: "gym:at" + i });
+      line.size = new Size(306, 24); line.centerAlignContent(); if (can(line)) line.setAction(y.name, { id: "gym:at" + i });
       const m = line.addImage(SFSymbol.named(full(y) ? "checkmark.circle.fill" : "circle").image);
       m.imageSize = new Size(16, 16); m.tintColor = full(y) && look.night ? SUN : look.ink;
       line.addSpacer(8); text(line, y.name, i === g.i ? strong : small, look.ink); line.addSpacer(); text(line, y.now || y.dose, small, look.ink);
@@ -205,7 +206,9 @@ function foot(w, c, page, look) {
 }
 function build(home, key, c, page) {
   const w = new ListWidget(), three = c.three || [], done = three.filter((x) => x.on).length, night = three.length > 0 && done === 0, look = { night, ink: night ? WHITE : INK };
-  w.url = home;
+  // An address on the whole widget overrides "When Interacting: Run Script", which the buttons need.
+  const taps = typeof w.addButton === "function";   // the widget itself has addButton, its rows have setAction
+  if (lock || !taps) w.url = home;
   w.refreshAfterDate = next(c);
   if (lock) {
     text(w, c.title, Font.semiboldSystemFont(15), WHITE);
@@ -213,7 +216,7 @@ function build(home, key, c, page) {
     return w;
   }
   if (!PARTS[page] || (page === "food" && !(c.meters || []).length) || (page === "gym" && !(c.gym || []).length)) page = "today";
-  if (page === "gym") { look.gym = lifting(c, key); w.url = home + "/#gym"; }
+  if (page === "gym") { look.gym = lifting(c, key); if (!taps) w.url = home + "/#gym"; }
   w.backgroundImage = scene(three.length ? done : 3, page === "today");
   w.setPadding(9, 16, 10, 16);
   tabs(w, c, page, look);
@@ -237,8 +240,10 @@ async function run(home, key) {
   if (!at || Date.now() - at.t > 3 * HOUR) at = { page: PAGES[own] ? own : "today", t: 0 };
   if (id.startsWith("page:") && PAGES[id.slice(5)]) { at = { page: id.slice(5), t: Date.now() }; write(name, at); }
   if (id.startsWith("gym:")) { const c = await load(home, key, true); at = { page: "gym", t: Date.now() }; write(name, at); if (c.day) lift(c, key, id.slice(4)); }
+  // A tap beside the buttons runs the script inside Scriptable. It goes on to the app.
+  if (!config.runsInWidget && !id) { Safari.open(home + (at.page === "gym" ? "/#gym" : "")); return Script.complete(); }
   const sent = await send(home, key), widget = build(home, key, await load(home, key, !!id || sent), at.page);
-  if (config.runsInWidget || id) Script.setWidget(widget); else await widget.presentMedium();
+  Script.setWidget(widget);
   Script.complete();
 }
 module.exports = { run, heavier, lighter };
