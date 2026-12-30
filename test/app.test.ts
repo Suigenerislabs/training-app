@@ -17,7 +17,7 @@ import { cents, most } from "../lib/cost.ts";
 import { applyOps, hold, mayAsk, readAll, settle, spent, type Query } from "../lib/store.ts";
 import { syncOne } from "../lib/sync.ts";
 import { applyOp, BLANK, EMPTY, PROFILE, type Activity, type Data, type Morning, type Op, type Session, type Thing } from "../lib/types.ts";
-import { add, change, loggedFrom, total } from "../lib/usual.ts";
+import { add, change, correct, frac, loggedFrom, rename, resize, total } from "../lib/usual.ts";
 import { asText, trace } from "../lib/watch.ts";
 import { addSet, card, dropKey, hasKey, makeKey, whose } from "../lib/widget.ts";
 import { scriptFor } from "../lib/widget-script.ts";
@@ -153,11 +153,11 @@ test("a friend's link holds the workout and nothing about the person", () => {
   for (const bad of [{}, { k: "x", km: "8" }, { k: "easy" }, { k: "easy", km: "-1" }, { k: "easy", km: ["8", "9"] }, { k: "threshold", min: "60", reps: "99x8x2" }, { k: "easy", km: "8", strides: "1.5" }, { k: "long", km: "8", race: "9" }, { k: "other", min: "60", name: "x".repeat(81) }]) assert.equal(readLink(bad), null, JSON.stringify(bad));
 });
 test("a changed usual takes the meals logged from it along, and undo puts them back", () => {
-  const cereal = { name: "Cereal", kcal: 200, p: 5, c: 40, f: 2 }, food = (n: number, day: string, o = {}): Thing => ({ id: id(n), who: "A", kind: "food", day, data: { ...cereal, time: "07:00", ...o } }), u = { id: id(1), who: "A", kind: "usual" as const, day: T, data: cereal };
+  const cereal = { name: "Cereal", kcal: 200, p: 5, c: 40, f: 2 }, food = (n: number, day: string, o = {}): Thing => ({ id: id(n), who: "A", kind: "food", day, data: { ...cereal, time: "07:00", part: 1, ...o } }), u = { id: id(1), who: "A", kind: "usual" as const, day: T, data: cereal };
   const d: Data = { ...EMPTY, me: "A", things: [u, food(2, T), food(3, T, { kcal: 250 }), food(4, plus(T, -1)), { ...food(5, T), who: "B" }] }, logged = loggedFrom(u, d.things, T); assert.deepEqual(logged.map((t) => t.id), [id(2)]);
   const milk = total([{ name: "Milk", grams: 200, drink: true, kcal: 128, p: 6.6, c: 9.6, f: 7 }], [1.25], false); assert.deepEqual(milk, { kcal: 160, p: 8, c: 12, f: 9 });
   const { ops, undo } = change(u, { name: " Cereal with milk ", ...add(cereal, milk) }, logged), want = { name: "Cereal with milk", kcal: 360, p: 13, c: 52, f: 11 }; assert.ok(readOps({ v: "1", ops })); const after = ops.reduce<Data>((x, o) => applyOp(x, o), d);
-  assert.deepEqual(after.things.map((t) => (t.data as { kcal: number }).kcal), [360, 360, 250, 200, 200]); assert.deepEqual(after.things[0].data, want); assert.deepEqual(after.things[1].data, { ...want, time: "07:00" }); assert.deepEqual(undo.reduce<Data>((x, o) => applyOp(x, o), after), d);
+  assert.deepEqual(after.things.map((t) => (t.data as { kcal: number }).kcal), [360, 360, 250, 200, 200]); assert.deepEqual(after.things[0].data, want); assert.deepEqual(after.things[1].data, { ...want, time: "07:00", part: 1 }); assert.deepEqual(undo.reduce<Data>((x, o) => applyOp(x, o), after), d);
   const odd = change(u, { name: "x".repeat(200), kcal: 1e9, p: -4, c: NaN, f: 1.234 }, []); assert.ok(readOps({ v: "1", ops: odd.ops })); assert.deepEqual((odd.ops[0] as any).data, { name: "x".repeat(120), kcal: 6000, p: 0, c: 0, f: 1.2 });
 });
 test("a widget's key opens one person's own day, and stops when it is replaced or turned off", async () => {
@@ -209,4 +209,15 @@ test("the widget's plus and minus take the same steps as the app", async () => {
   const code = await readFile(new URL("../public/widget.js", import.meta.url), "utf8"), m = { exports: {} as any }, any: any = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => "" : any), apply: () => any, construct: () => any });
   new Function("module", "Color", "Font", "FileManager", "config", code)(m, any, any, any, { widgetFamily: "medium" });
   for (let kg = 0; kg <= 500; kg += 0.5) assert.deepEqual([m.exports.heavier(kg), m.exports.lighter(kg)], [heavier(kg), lighter(kg)]);
+});
+test("portions grow, shrink and come back exactly, and follow a changed usual", () => {
+  const one = { name: "Pasta", kcal: 415, p: 14.3, c: 62, f: 11.1 }, d: Data = { ...EMPTY, me: "A", things: [{ id: id(1), who: "A", kind: "usual", day: T, data: one }, { id: id(2), who: "A", kind: "food", day: T, data: { ...one, time: "19:00" } as any }] }, food = (x: Data) => x.things[1] as Extract<Thing, { kind: "food" }>, run = (x: Data, ops: Op[]) => { assert.ok(readOps({ v: "1", ops })); return ops.reduce<Data>((y, o) => applyOp(y, o), x); };
+  const big = run(d, resize(food(d), 1.5).ops); assert.deepEqual([food(big).data.kcal, food(big).data.part, food(big).data.time], [622.5, 1.5, "19:00"]);
+  for (const by of [0.25, 0.75, 1.25, 1.75, 6]) { const x = run(big, resize(food(big), by).ops); assert.deepEqual({ ...food(run(x, resize(food(x), 1).ops)).data }, { ...one, time: "19:00", part: 1 }, String(by)); }
+  assert.deepEqual(run(big, resize(food(big), 2).undo).things, run(d, [{ t: "put", kind: "food", id: id(2), data: {} }, ...resize(food(d), 1.5).ops]).things);
+  const u = d.things[0] as Extract<Thing, { kind: "usual" }>, logged = loggedFrom(u, big.things, T); assert.equal(logged.length, 1); const fixed = run(big, change(u, { ...one, kcal: 500 }, logged).ops); assert.equal(food(fixed).data.kcal, 750); assert.equal(food(fixed).data.part, 1.5);
+  assert.equal(food(run(big, correct(food(big), { ...one, kcal: 700 }).ops)).data.kcal, 700); assert.deepEqual([0.25, 1, 1.5, 2].map(frac), ["¼", "1", "1½", "2"]); assert.equal(readOps({ v: "1", ops: [{ t: "put", kind: "food", id: id(1), data: { part: 0 } }] }), null);
+});
+test("the meal's name follows a corrected part", () => {
+  assert.equal(rename("French toast with polony", "Polony", "Bacon"), "French toast with bacon"); assert.equal(rename("French toast with polony", "Fried polony slices", "Bacon"), "French toast with bacon"); assert.equal(rename("Polony roll", "Polony", "bacon"), "Bacon roll"); assert.equal(rename("Breakfast", "Polony", "Bacon"), "Breakfast");
 });
