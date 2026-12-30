@@ -14,7 +14,7 @@ const plate = { name: text(120), kcal: n(6000), p: n(600), c: n(1000), f: n(600)
 const kinds = {
   session, food: z.strictObject({ ...plate, time: time.nullable(), part: n(20, 0.05) }), usual: z.strictObject(plate), drink: z.strictObject({ ml: n(3000), what: z.enum(["water", "coffee"]) }),
   tick: z.strictObject({ what: z.enum(["care", "bed"]) }), weight: z.strictObject({ kg: n(300, 20) }), feel: z.strictObject({ legs: z.number().int().min(1).max(3).nullable(), run: z.enum(["good", "sore", "stop"]).nullable() }),
-  lift: z.strictObject({ name: text(60), kg: n(500), n: z.number().int().min(0).max(999), secs: z.boolean(), at: z.number().int().min(0).max(1e14) }),
+  lift: z.strictObject({ name: text(60), kg: n(500), n: z.number().int().min(0).max(999), secs: z.boolean(), at: z.number().int().min(0).max(1e14) }), supp: z.strictObject({ name: text(40) }),
 };
 const profile = z.strictObject({
   ready: z.boolean(), watch: text(40), goal: z.strictObject({ race: text(80), day, km: n(100, 1), mins: n(1440, 5), first: z.enum(["time", "healthy"]) }),
@@ -22,6 +22,7 @@ const profile = z.strictObject({
   gentle: z.boolean(), injury: text(1000), stop: text(1000), away: z.array(z.strictObject({ from: day, to: day })).max(20), paused: day.nullable(),
   kit: z.strictObject({ gym: z.boolean(), dumbbells: z.boolean(), floor: z.boolean() }), share: z.strictObject({ sleep: z.boolean(), heart: z.boolean(), recovery: z.boolean(), food: z.boolean() }),
   food: z.strictObject({ aim: z.enum(["fuel", "lose", "record", "quiet", "off"]), nursing: z.boolean(), note: text(500), water: z.boolean(), protein: z.boolean(), carbs: z.boolean(), coffee: z.boolean(), weight: z.boolean() }),
+  supps: z.array(text(40)).max(8),
   body: z.strictObject({ kg: n(300, 20).nullable(), cm: n(250, 80).nullable(), born: n(2020, 1920).nullable(), sex: z.enum(["f", "m"]).nullable(), maxHr: n(240, 100).nullable(), restHr: n(120, 25).nullable(), lthr: n(230, 80).nullable() }),
   base: z.strictObject({ weekly: n(300), best: n(300), longest: n(200), runs: n(21), race: z.strictObject({ km: n(100, 1), mins: n(1440, 3), day: z.union([day, z.literal("")]), name: text(120) }).nullable() }),
 });
