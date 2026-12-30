@@ -16,7 +16,7 @@ export function Supps({ day }: { day: string }) {
 }
 function Choose({ close }: { close: () => void }) {
   const { d, send } = useC(), list = d.mine.supps, [text, setText] = useState(""), more = withOne(list, text), left = COMMON.flatMap((n) => (withOne(list, n) ? [n] : [])), set = (supps: string[]) => send([{ t: "me", data: { supps } }]);
-  return <Sheet label="Your supplements" close={close}><h2>Which do you take?</h2>
+  return <Sheet label="Your supplements" close={close}><h2>Which do you take?</h2><p>Add them once. Then tick them in the log each day.</p>
     <div>{list.map((n) => <div className="line" key={n}><span>{n}</span><button type="button" className="link" aria-label={`Take ${n} off the list`} onClick={() => set(list.filter((x) => x !== n))}>Take off</button></div>)}{left.map((n) => <button type="button" className="line" key={n} onClick={() => set([...list, n])}><span>{n}</span><strong>Add</strong></button>)}</div>
     {list.length < MOST && <><label className="text" htmlFor="sn"><span>Something else</span><input id="sn" maxLength={40} value={text} onChange={(e) => setText(e.target.value)} /></label><Btn kind="soft" disabled={!more} onClick={() => { if (more) set(more); setText(""); }}>Add it</Btn></>}
     <p>Taking one off the list keeps the days you ticked.</p><Btn onClick={close}>Done</Btn></Sheet>;

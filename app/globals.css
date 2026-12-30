@@ -37,6 +37,7 @@ nav a[aria-current] { color: var(--ink); font-weight: 700; }
 .alone .toast { bottom: calc(16px + env(safe-area-inset-bottom)); }
 .toast button { min-height: 44px; padding: 0 14px; font-weight: 700; color: var(--sun); }
 .wait { padding: calc(8px + var(--top)) 20px 8px; background: var(--sun); color: var(--ink); font-size: 14px; }
+.newer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 0; padding-top: var(--top); font-size: 15px; } .newer button { min-width: 44px; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .door { min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; background: var(--sky); }
 
 .btn { display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; min-height: 52px; padding: 8px 16px; font-weight: 700; background: var(--d); color: #fff; border-radius: 4px; text-decoration: none; }
