@@ -11,7 +11,7 @@ export function Supps({ day }: { day: string }) {
   const { d, send, go } = useC(), list = d.mine.supps, [edit, setEdit] = useState(false);
   return <section><div className="split"><h2>Supplements</h2>{list.length > 0 && <button type="button" className="link" onClick={() => setEdit(true)}>Change</button>}</div>
     {list.length ? <><div>{list.map((n) => { const on = taken(d, n, day).length > 0; return <button type="button" className="line" key={n} aria-pressed={on} onClick={() => send(toggle(d, n, day, uuid()))}><span>{n}</span><Tick on={on} /></button>; })}</div><Btn kind="soft" onClick={() => go("sleep")}>See them next to your sleep</Btn></>
-      : <><p>Magnesium, omega 3, electrolytes. One tap a day, and nothing to count.</p><Btn kind="soft" onClick={() => setEdit(true)}>Choose yours</Btn></>}
+      : <><p>Magnesium, omega 3, electrolytes, creatine. One tap a day, and nothing to count.</p><Btn kind="soft" onClick={() => setEdit(true)}>Choose yours</Btn></>}
     {edit && <Choose close={() => setEdit(false)} />}</section>;
 }
 function Choose({ close }: { close: () => void }) {

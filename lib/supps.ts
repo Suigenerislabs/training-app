@@ -2,7 +2,7 @@
 import { plus } from "./days.ts";
 import { is, type Data, type Op, type Thing } from "./types.ts";
 
-export const COMMON = ["Magnesium", "Omega 3", "Electrolytes"], MOST = 8, SPAN = 90;
+export const COMMON = ["Magnesium", "Omega 3", "Electrolytes", "Creatine"], MOST = 8, SPAN = 90;
 /** Nights needed on each side before any average is shown. */
 export const ENOUGH = 10;
 type Slice = Pick<Data, "things" | "me">;
