@@ -47,6 +47,7 @@ p .link { display: inline; min-height: 0; padding: 10px 0; }
 .line > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; } .line small, .switch small, .idea small, .item small { display: block; line-height: 1.35; } .line > small { max-width: 60%; text-align: right; }
 .line > b { font: 800 25px/1 var(--cond); white-space: nowrap; } .line .add { color: var(--d); display: flex; } .gone { text-decoration: line-through; color: var(--mute); }
 .usual { display: flex; border-top: 1px solid var(--rule); } .usual .line { border: 0; flex: 1; min-width: 0; } .usual .edit { width: 48px; min-height: 52px; flex: none; margin-right: -11px; display: grid; place-content: center; color: var(--soft); }
+.line .what { flex: 1; min-width: 0; min-height: 44px; overflow-wrap: anywhere; } .step button:disabled { opacity: .3; }
 .dot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-right: 7px; }
 .bar { display: block; height: 6px; background: var(--rule); } .bar i { display: block; height: 100%; background: var(--d); } .bar.fat { height: 12px; } .bar.fat i { background: var(--one); } .night .bar i { background: var(--sun); }
 .card, .sun { display: grid; gap: 8px; padding: 16px; border-radius: 4px; background: var(--panel); } .card p { color: var(--fg); }
