@@ -2,15 +2,25 @@
 import { useState } from "react";
 import { DAYS, plus, short, weekday } from "@/lib/days";
 import { long } from "@/lib/paces";
-import { beside, COMMON, ENOUGH, MOST, taken, toggle, withOne, type Measure } from "@/lib/supps";
+import { beside, COMMON, ENOUGH, goal, MOST, taken, toggle, withOne, type Measure } from "@/lib/supps";
 import { Btn, colour, Sheet, Tick, Top, useC, uuid } from "./bits";
 import { INK, LINE, MUTE, SuppPic } from "./draw";
 
+/** Grey pictures that light up when tapped. `small` puts up to four in a row. */
+function Tiles({ day, small }: { day: string; small?: boolean }) {
+  const { d, send } = useC(), list = d.mine.supps;
+  return <div className={`supps ${small ? "small" : list.length === 3 || list.length > 4 ? "by3" : ""}`}>{list.map((n) => { const on = taken(d, n, day).length > 0; return <button type="button" key={n} aria-pressed={on} onClick={() => send(toggle(d, n, day, uuid()))}><SuppPic name={n} /><b>{n}</b>{on && <Tick on />}</button>; })}</div>;
+}
+/** The goal on the home page. It has its own tick and stays out of the three things, which decide the sun, the passes and the widget. */
+export function SuppGoal() {
+  const { d, today } = useC(), g = goal(d, today);
+  return g && <div className="suppgoal"><div className="item"><Tick on={g.on} /><div><b>Take your supplements</b><small role="status">{g.on ? "All taken" : `${g.done} of ${g.of} taken. Tap each one as you go`}</small></div></div><Tiles day={today} small /></div>;
+}
 /** One tap for each supplement, on the day shown in the log. */
 export function Supps({ day }: { day: string }) {
-  const { d, send, go } = useC(), list = d.mine.supps, [edit, setEdit] = useState(false);
+  const { d, go } = useC(), list = d.mine.supps, [edit, setEdit] = useState(false);
   return <section><div className="split"><h2>Supplements</h2>{list.length > 0 && <button type="button" className="link" onClick={() => setEdit(true)}>Change</button>}</div>
-    {list.length ? <><div className={`supps ${list.length === 3 || list.length > 4 ? "by3" : ""}`}>{list.map((n) => { const on = taken(d, n, day).length > 0; return <button type="button" key={n} aria-pressed={on} onClick={() => send(toggle(d, n, day, uuid()))}><SuppPic name={n} /><b>{n}</b>{on && <Tick on />}</button>; })}</div><Btn kind="soft" onClick={() => go("sleep")}>See them next to your sleep</Btn></>
+    {list.length ? <><Tiles day={day} /><Btn kind="soft" onClick={() => go("sleep")}>See them next to your sleep</Btn></>
       : <><p>Magnesium, omega 3, electrolytes, creatine. One tap a day, and nothing to count.</p><Btn kind="soft" onClick={() => setEdit(true)}>Choose yours</Btn></>}
     {edit && <Choose close={() => setEdit(false)} />}</section>;
 }

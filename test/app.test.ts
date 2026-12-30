@@ -15,7 +15,7 @@ import { keyFor, nameOf, people } from "../lib/people.ts";
 import { freeDays, review } from "../lib/review.ts";
 import { cents, most } from "../lib/cost.ts";
 import { applyOps, hold, mayAsk, readAll, settle, spent, type Query } from "../lib/store.ts";
-import { beside, ENOUGH, taken, toggle, withOne } from "../lib/supps.ts";
+import { beside, ENOUGH, goal, taken, toggle, withOne } from "../lib/supps.ts";
 import { syncOne } from "../lib/sync.ts";
 import { applyOp, BLANK, EMPTY, PROFILE, type Activity, type Data, type Morning, type Op, type Session, type Thing } from "../lib/types.ts";
 import { add, change, correct, frac, loggedFrom, rename, resize, total } from "../lib/usual.ts";
@@ -70,6 +70,8 @@ test("a supplement is a tick a day, once whichever phone sends it", () => {
   const d: Data = { ...EMPTY, me: "A" }, put = (n: number, name: string, who = "A"): Thing => ({ id: id(n), who, kind: "supp", day: T, data: { name } }), on = toggle(d, "Zinc", T, id(1)).reduce<Data>((x, o) => applyOp(x, o), d);
   assert.equal(taken(on, "zinc", T).length, 1); assert.equal(taken(on, "Zinc", plus(T, 1)).length, 0);
   const twice = { ...d, things: [put(1, "Zinc"), put(2, "Zinc"), put(3, "Iron"), put(4, "Zinc", "B")] }; assert.deepEqual(toggle(twice, "Zinc", T, id(9)).reduce<Data>((x, o) => applyOp(x, o), twice).things.map((t) => t.id), [id(3), id(4)]);
+  const list = { ...twice, mine: { ...PROFILE, supps: ["Zinc", "Magnesium"] } }; assert.deepEqual([goal(list, T), goal({ ...list, mine: { ...PROFILE, supps: ["Zinc", "Iron"] } }, T)!.on, goal(list, plus(T, 1))!.done, goal(d, T)], [{ done: 1, of: 2, on: false }, true, 0, null]);
+  const day = (x: Data) => [three(x, "A", PROFILE, T), passes(x, "A", PROFILE, T, T), card(x, T)]; assert.deepEqual(day({ ...list, things: twice.things }), day({ ...list, things: [] }), "the three things, the passes and the widget don't move");
   assert.deepEqual(withOne(["Zinc"], " Iron "), ["Zinc", "Iron"]); for (const [l, n] of [[["Zinc"], "zinc "], [[], " "], [Array(8).fill("x"), "Iron"]] as const) assert.equal(withOne([...l], n), null);
 });
 test("supplements and sleep: the night after counts, and little is said from little", () => {
