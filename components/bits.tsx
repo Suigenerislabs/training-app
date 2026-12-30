@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import type { Data, Op } from "@/lib/types";
 import { INK, ONE, SUN, TWO } from "./draw";
 
@@ -7,6 +8,14 @@ export type Ctx = { d: Data; send: (ops: Op[]) => void; today: string; go: (to: 
 export const C = createContext<Ctx>(null!);
 export const useC = () => useContext(C);
 export const uuid = () => crypto.randomUUID();
+/** The part of the screen that scrolls. The window itself never does. */
+export const view = () => document.querySelector<HTMLElement>(".view");
+export const toTop = () => { view()?.scrollTo(0, 0); };   // returns nothing on purpose: newer browsers hand back a promise, which an effect would take for its clean-up
+/** Makes a change that adds or removes something further up, and keeps `el` where it is under the finger. */
+export function still(el: Element, change: () => void) {
+  const y = el.getBoundingClientRect().top, fix = () => { const by = el.getBoundingClientRect().top - y; if (by) view()?.scrollBy(0, by); };
+  flushSync(change); fix(); requestAnimationFrame(fix);   // the second look is for browsers that also correct it themselves
+}
 export const colour = (d: Data, who: string) => (d.people.indexOf(who) === 1 ? TWO : ONE);
 export const other = (d: Data) => d.people.find((p) => p !== d.me) ?? null;
 export const num = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, " ");

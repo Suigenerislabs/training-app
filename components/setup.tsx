@@ -7,7 +7,7 @@ import { beats, hms, long, marathonFrom, paces } from "@/lib/paces";
 import { buildPlan, reach } from "@/lib/plan";
 import { reachText } from "@/lib/words";
 import type { DayKind, Profile } from "@/lib/types";
-import { Btn, Choice, colour, Line, Num, other, Step, Switch, useC, uuid } from "./bits";
+import { Btn, Choice, colour, Line, Num, other, Step, Switch, useC, uuid, toTop } from "./bits";
 import { Bars, Gap } from "./draw";
 
 const KINDS: [DayKind, number][] = [["Run", 45], ["Long run", 180], ["Strength", 35], ["Ride", 60], ["Swim", 40], ["Golf or padel", 240], ["Off", 0]];
@@ -23,11 +23,11 @@ export function Setup({ only, done, saved }: { only?: number; done: () => void; 
   const p: Profile = draft ?? { ...d.mine, base: d.mine.base.weekly || d.mine.base.race || !acts.length ? d.mine.base : seen.base, body: { ...d.mine.body, ...Object.fromEntries(Object.entries(seen.body).filter(([k]) => d.mine.body[k as keyof Profile["body"]] === null)) } };
   const set = (x: Partial<Profile>) => setDraft({ ...p, ...x }), plan = useMemo(() => buildPlan(p, today), [JSON.stringify([p.goal, p.week, p.gentle, p.away, p.base]), today]), r = reach(p), weeks = Math.max(1, Math.ceil(gap(today, p.goal.day) / 7)), you = other(d), c = colour(d, d.me);
   const save = (x: Partial<Profile> = {}) => { const { ...all } = { ...p, ...x }; send([{ t: "me", data: all }]); setDraft(null); };
-  const next = () => { if (only !== undefined) { save(); say("Saved."); (saved ?? done)(); return; } save(); setStep(step + 1); scrollTo(0, 0); };
+  const next = () => { if (only !== undefined) { save(); say("Saved."); (saved ?? done)(); return; } save(); setStep(step + 1); toTop(); };
   const start = () => { send([{ t: "me", data: { ...p, ready: true, paused: null } }, ...planOps(d, p, today, uuid)]); setDraft(null); done(); };
   const label = only !== undefined ? "Save" : step < 5 ? `Next: ${STEPS[step + 1].toLowerCase()}` : "Start this plan";
 
-  const frame = (title: string, sub: string, body: ReactNode, foot: ReactNode) => <main className="setup"><header><div className="steps" aria-label={`Step ${step + 1} of 6`}>{STEPS.map((s, i) => <i key={s} className={i <= step ? "on" : ""} />)}</div><h1>{title}</h1><p>{sub}</p></header><div className="body">{body}</div><footer>{foot}{(step > 0 || only !== undefined) && <button type="button" className="link" onClick={() => (only !== undefined ? done() : (setStep(step - 1), scrollTo(0, 0)))}>{only !== undefined ? "Leave it as it was" : "Back"}</button>}</footer></main>;
+  const frame = (title: string, sub: string, body: ReactNode, foot: ReactNode) => <main className="setup"><header><div className="steps" aria-label={`Step ${step + 1} of 6`}>{STEPS.map((s, i) => <i key={s} className={i <= step ? "on" : ""} />)}</div><h1>{title}</h1><p>{sub}</p></header><div className="body">{body}</div><footer>{foot}{(step > 0 || only !== undefined) && <button type="button" className="link" onClick={() => (only !== undefined ? done() : (setStep(step - 1), toTop()))}>{only !== undefined ? "Leave it as it was" : "Back"}</button>}</footer></main>;
 
   if (step === 0) {
     const has = p.base.weekly > 0 || !!p.base.race, open = edit || !has, link = d.links[0], race = p.base.race, lthr = p.body.lthr;
